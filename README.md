@@ -1,12 +1,30 @@
-# ✅ Project TODO List
+# 📝 Project TODO List
 ---
 
 ## 🧭 Project Status
-- **Current Phase:** Planning 
-- **Last Updated:** 02/03/2026
+- **Current Phase:** Early Development
+- **Last Updated:** 02/08/2026
 
 ---
 
-## 🔥 High Priority
+## ✅ Completed Tasks
 
-- [ ] Research and determine a project proposal
+- [x] Research and determine project proposal  
+- [x] Submit project proposal for review  
+
+---
+
+## 🚧 In Progress
+
+- [ ] Develop and refine core product idea
+- [ ] Mock up initial front-end framework in Figma
+
+- [ ] Product Design & Architecture Documentation
+  - [ ] Database ER diagram (entities, relationships, keys)
+  - [ ] System sequence diagrams (frontend ↔ backend ↔ RAG pipeline)
+  - [ ] Application state diagram (ingestion, indexing, query, response)
+  - [ ] Dependency mapping (frameworks, libraries, external services)
+
+- [ ] Initialize backend Python server
+  - Accepting TCP communications on port 31337
+  - Base service operational and ready for API expansion
