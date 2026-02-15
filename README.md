@@ -11,7 +11,9 @@
 
 - [x] Research and determine project proposal  
 - [x] Submit project proposal for review  
-
+- [x] Initialize backend Python server
+  - Accepting TCP communications on port 31337
+  - Base service operational and ready for API expansion
 ---
 
 ## 🚧 In Progress
