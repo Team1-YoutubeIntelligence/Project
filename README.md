@@ -26,7 +26,3 @@
   - [ ] System sequence diagrams (frontend ↔ backend ↔ RAG pipeline)
   - [ ] Application state diagram (ingestion, indexing, query, response)
   - [ ] Dependency mapping (frameworks, libraries, external services)
-
-- [ ] Initialize backend Python server
-  - Accepting TCP communications on port 31337
-  - Base service operational and ready for API expansion
