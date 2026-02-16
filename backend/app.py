@@ -1,5 +1,12 @@
 from flask import Flask, jsonify
 from flask_cors import CORS
+import sqlite3
+
+def get_db():
+    conn = sqlite3.connect("yip.db")
+    conn.row_factory = sqlite3.Row
+    return conn
+
 
 def create_app() -> Flask:
     app = Flask(__name__)
@@ -12,6 +19,118 @@ def create_app() -> Flask:
     @app.get("/api/health")
     def health():
         return jsonify(status="ok")
+    
+    @app.get("/api/videos")
+    def get_videos():
+        conn = get_db()
+        rows = conn.execute("SELECT * FROM videos").fetchall()
+        return jsonify([dict(row) for row in rows])
+    
+    @app.route('/api/channels')
+    def get_channels():
+        conn = get_db()
+        cur = conn.cursor()
+
+        cur.execute("SELECT * FROM channels")
+        rows = cur.fetchall()
+
+        channels = [dict(row) for row in rows]
+
+        conn.close()
+        return jsonify(channels)
+    
+    @app.route('/api/claims')
+    def get_claims():
+        conn = sqlite3.connect('yip.db')
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+
+        cur.execute("SELECT * FROM claims")
+        rows = cur.fetchall()
+
+        claims = [dict(row) for row in rows]
+
+        conn.close()
+        return jsonify(claims)
+    
+    @app.route('/api/narratives')
+    def get_narratives():
+        conn = sqlite3.connect('yip.db')
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+
+        cur.execute("SELECT * FROM narratives")
+        rows = cur.fetchall()
+
+        narratives = [dict(row) for row in rows]
+
+        conn.close()
+        return jsonify(narratives)
+    
+    @app.route('/api/transcripts')
+    def get_transcripts():
+        conn = sqlite3.connect('yip.db')
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+
+        cur.execute("SELECT * FROM transcripts")
+        rows = cur.fetchall()
+
+        transcripts = [dict(row) for row in rows]
+
+        conn.close()
+        return jsonify(transcripts)
+    
+    @app.route('/api/video/<video_id>')
+    def get_video_details(video_id):
+        conn = sqlite3.connect('yip.db')
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+
+        # Get video info
+        cur.execute("SELECT * FROM videos WHERE video_id = ?", (video_id,))
+        video = cur.fetchone()
+        if not video:
+            conn.close()
+            return jsonify({"error": "Video not found"}), 404
+
+        video_data = dict(video)
+
+        # Get channel info
+        cur.execute("SELECT * FROM channels WHERE channel_id = ?", (video_data["channel_id"],))
+        channel = cur.fetchone()
+        video_data["channel"] = dict(channel) if channel else None
+
+        # Get transcript chunks
+        cur.execute("SELECT * FROM transcripts WHERE video_id = ? ORDER BY chunk_index", (video_id,))
+        transcripts = cur.fetchall()
+        video_data["transcripts"] = [dict(t) for t in transcripts]
+
+        # Get claims
+        cur.execute("SELECT * FROM claims WHERE video_id = ?", (video_id,))
+        claims = cur.fetchall()
+        claims_list = [dict(c) for c in claims]
+
+        # For each claim, attach narratives
+        for claim in claims_list:
+            cur.execute("""
+                SELECT narratives.*
+                FROM narratives
+                JOIN claim_narrative_map ON narratives.id = claim_narrative_map.narrative_id
+                WHERE claim_narrative_map.claim_id = ?
+            """, (claim["id"],))
+            claim["narratives"] = [dict(n) for n in cur.fetchall()]
+
+        video_data["claims"] = claims_list
+
+        conn.close()
+        return jsonify(video_data)
+
+
+
+
+
+
 
     return app
 
