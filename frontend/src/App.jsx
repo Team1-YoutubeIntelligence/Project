@@ -37,7 +37,7 @@ export default function App() {
     setVideoError("");
     setVideoMeta(null);
 
-    fetch(`http://localhost:31337/api/video/${videoId}`)
+    fetch(`/api/video/${videoId}`)
       .then((r) => {
         if (!r.ok) {
           throw new Error("Failed to fetch video metadata");

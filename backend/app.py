@@ -10,7 +10,7 @@ def get_db():
 
 def create_app() -> Flask:
     app = Flask(__name__)
-    CORS(app, resources={r"/api/*": {"origins": ["http://localhost:5173"]}})
+    CORS(app, resources={r"/api/*": {"origins": ["http://69.162.119.131:5173"]}})
 
     @app.get("/api/hello")
     def hello():
