@@ -3,9 +3,14 @@
 
 ## 🧭 Project Status
 - **Current Phase:** Early Development
-- **Last Updated:** 02/15/2026
+- **Last Updated:** 02/20/2026
 
 ---
+
+## Testing
+
+- Run tests via project directory, use syntax:
+"python3 -m app.tests.EmbeddingTest"
 
 ## ✅ Completed Tasks
 
