@@ -170,6 +170,9 @@ jobs:
               --exclude='.env' \
               --exclude='__pycache__/' \
               --exclude='*.pyc' \
+              --exclude='*.pyc' \
+              --exclude='*.db' \
+              --exclude='*.sqlite' \
               /data/apps/repo/backend/ /data/apps/backend/
 
             # Install/update Python dependencies
