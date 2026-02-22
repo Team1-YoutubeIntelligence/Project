@@ -228,7 +228,7 @@ jobs:
             fi
 
             # Check Nginx is serving frontend
-            NGINX_STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/)
+            NGINX_STATUS=$(curl -s -o /dev/null -w '%{http_code}' https://dev.ytintellutd.com/)
             if [ "$NGINX_STATUS" = "200" ] || [ "$NGINX_STATUS" = "301" ] || [ "$NGINX_STATUS" = "302" ]; then
               echo "✅ Nginx health check passed (HTTP $NGINX_STATUS)"
             else
