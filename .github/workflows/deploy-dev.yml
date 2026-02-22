@@ -214,7 +214,6 @@ jobs:
 
           echo "🏥 Running health checks..."
           $SSH_CMD << 'HEALTH_CHECK'
-            set -e
             sleep 3
 
             # Check Flask is responding
