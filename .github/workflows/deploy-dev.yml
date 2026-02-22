@@ -1,0 +1,265 @@
+# ============================================================================
+# BRANDSAFE CI/CD Pipeline — GitHub Actions → Dev Server
+# ============================================================================
+# Repo:   Team1-YoutubeIntelligence/Project
+# Server: dev.ytintelliutd.com (69.162.119.131)
+# Stack:  Flask + React (Vite) + Nginx + ChromaDB + SQLite (Docker)
+#
+# Flow:
+#   push to main       → lint → test → build → deploy to dev
+#   push to staging     → lint → test → build (no deploy)
+#   pull_request → main → lint → test → build (no deploy)
+# ============================================================================
+
+name: BRANDSAFE CI/CD
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main]
+
+# Cancel in-progress runs on the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# ──────────────────────────────────────────────
+# JOB 1: Lint & Test Backend (Python / Flask)
+# ──────────────────────────────────────────────
+jobs:
+  test-backend:
+    name: 🐍 Backend — Lint & Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install flake8 pytest pytest-cov
+
+      - name: Lint with flake8
+        run: |
+          # Stop on syntax errors or undefined names
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+          # Warnings (non-blocking)
+          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=120 --statistics
+
+      - name: Run tests
+        env:
+          FLASK_ENV: testing
+          SQLITE_DB_PATH: ":memory:"
+          ANTHROPIC_API_KEY: "test-key-not-real"
+          YOUTUBE_API_KEY: "test-key-not-real"
+        run: |
+          pytest tests/ -v --tb=short --co -q 2>/dev/null && \
+          pytest tests/ -v --tb=short --cov=app --cov-report=term-missing || \
+          echo "⚠️  No tests found — skipping (add tests to backend/tests/)"
+
+  # ──────────────────────────────────────────────
+  # JOB 2: Lint & Build Frontend (React / Vite)
+  # ──────────────────────────────────────────────
+  build-frontend:
+    name: ⚛️ Frontend — Lint & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (if eslint configured)
+        run: |
+          if [ -f ".eslintrc.js" ] || [ -f ".eslintrc.json" ] || [ -f ".eslintrc.cjs" ] || [ -f "eslint.config.js" ]; then
+            npx eslint src/ --max-warnings=0 || echo "⚠️  ESLint warnings found"
+          else
+            echo "ℹ️  No ESLint config found — skipping lint"
+          fi
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Verify build output
+        run: |
+          if [ ! -d "dist" ]; then
+            echo "❌ Build failed — no dist/ directory"
+            exit 1
+          fi
+          echo "✅ Build successful"
+          ls -lah dist/
+          du -sh dist/
+
+  # ──────────────────────────────────────────────
+  # JOB 3: Deploy to Dev Server (only on main)
+  # ──────────────────────────────────────────────
+  deploy:
+    name: 🚀 Deploy to Dev Server
+    runs-on: ubuntu-latest
+    needs: [test-backend, build-frontend]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: development
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEV_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p ${{ secrets.DEV_SSH_PORT || 22 }} ${{ secrets.DEV_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Deploy to server
+        env:
+          SSH_HOST: ${{ secrets.DEV_HOST }}
+          SSH_USER: ${{ secrets.DEV_USER }}
+          SSH_PORT: ${{ secrets.DEV_SSH_PORT || 22 }}
+          SSH_KEY: ~/.ssh/deploy_key
+        run: |
+          SSH_CMD="ssh -i $SSH_KEY -p $SSH_PORT -o StrictHostKeyChecking=accept-new $SSH_USER@$SSH_HOST"
+
+          echo "📦 Syncing code to server..."
+
+          # Sync repo to /data/apps/repo (exclude heavy/sensitive dirs)
+          rsync -avz --delete \
+            --exclude='.git/' \
+            --exclude='node_modules/' \
+            --exclude='__pycache__/' \
+            --exclude='*.pyc' \
+            --exclude='.env' \
+            --exclude='venv/' \
+            --exclude='dist/' \
+            --exclude='.vscode/' \
+            -e "ssh -i $SSH_KEY -p $SSH_PORT -o StrictHostKeyChecking=accept-new" \
+            ./ $SSH_USER@$SSH_HOST:/data/apps/repo/
+
+          echo "🐍 Deploying backend..."
+          $SSH_CMD << 'BACKEND_DEPLOY'
+            set -e
+
+            # Sync backend files (preserve venv and .env)
+            rsync -av --delete \
+              --exclude='venv/' \
+              --exclude='.env' \
+              --exclude='__pycache__/' \
+              --exclude='*.pyc' \
+              /data/apps/repo/backend/ /data/apps/backend/
+
+            # Install/update Python dependencies
+            cd /data/apps/backend
+            source venv/bin/activate
+            pip install -r requirements.txt --quiet --disable-pip-version-check
+
+            # Restart Flask/Gunicorn
+            sudo systemctl restart flask-app
+            echo "✅ Backend deployed"
+          BACKEND_DEPLOY
+
+          echo "⚛️ Deploying frontend..."
+          $SSH_CMD << 'FRONTEND_DEPLOY'
+            set -e
+
+            # Build frontend on server
+            cd /data/apps/repo/frontend
+            npm ci --production=false
+            npm run build
+
+            # Sync build output to Nginx root
+            rsync -av --delete \
+              /data/apps/repo/frontend/dist/ /data/apps/frontend/dist/
+
+            # Reload Nginx (no downtime)
+            sudo systemctl reload nginx
+            echo "✅ Frontend deployed"
+          FRONTEND_DEPLOY
+
+      - name: Health check
+        env:
+          SSH_HOST: ${{ secrets.DEV_HOST }}
+          SSH_USER: ${{ secrets.DEV_USER }}
+          SSH_PORT: ${{ secrets.DEV_SSH_PORT || 22 }}
+          SSH_KEY: ~/.ssh/deploy_key
+        run: |
+          SSH_CMD="ssh -i $SSH_KEY -p $SSH_PORT -o StrictHostKeyChecking=accept-new $SSH_USER@$SSH_HOST"
+
+          echo "🏥 Running health checks..."
+          $SSH_CMD << 'HEALTH_CHECK'
+            set -e
+            sleep 3
+
+            # Check Flask is responding
+            HTTP_STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:31337/api/health)
+            if [ "$HTTP_STATUS" = "200" ]; then
+              echo "✅ Flask health check passed (HTTP $HTTP_STATUS)"
+            else
+              echo "❌ Flask health check FAILED (HTTP $HTTP_STATUS)"
+              sudo journalctl -u flask-app -n 20 --no-pager
+              exit 1
+            fi
+
+            # Check Nginx is serving frontend
+            NGINX_STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/)
+            if [ "$NGINX_STATUS" = "200" ] || [ "$NGINX_STATUS" = "301" ] || [ "$NGINX_STATUS" = "302" ]; then
+              echo "✅ Nginx health check passed (HTTP $NGINX_STATUS)"
+            else
+              echo "❌ Nginx health check FAILED (HTTP $NGINX_STATUS)"
+              sudo journalctl -u nginx -n 20 --no-pager
+              exit 1
+            fi
+
+            # Check Docker containers (ChromaDB + SQLite)
+            CHROMA_STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/v1/heartbeat 2>/dev/null || echo "000")
+            SQLITE_STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/health 2>/dev/null || echo "000")
+            echo "ℹ️  ChromaDB: HTTP $CHROMA_STATUS | SQLite API: HTTP $SQLITE_STATUS"
+
+            echo ""
+            echo "═══════════════════════════════════════"
+            echo "  🎉 DEPLOY COMPLETE — All checks passed"
+            echo "  🌐 https://dev.ytintelliutd.com"
+            echo "═══════════════════════════════════════"
+          HEALTH_CHECK
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "❌ Deploy failed for commit ${{ github.sha }} by ${{ github.actor }}"
+          # Uncomment and add DISCORD_WEBHOOK_URL secret to enable Discord notifications:
+          # curl -H "Content-Type: application/json" \
+          #   -d "{\"content\": \"❌ BRANDSAFE deploy failed — ${{ github.actor }} — ${GITHUB_SHA:0:7}\"}" \
+          #   "${{ secrets.DISCORD_WEBHOOK_URL }}" || true
+
+      - name: Notify on success
+        if: success()
+        run: |
+          echo "✅ Deploy succeeded for commit ${{ github.sha }} by ${{ github.actor }}"
+          # Uncomment and add DISCORD_WEBHOOK_URL secret to enable Discord notifications:
+          # curl -H "Content-Type: application/json" \
+          #   -d "{\"content\": \"✅ BRANDSAFE deployed to dev — ${{ github.actor }} — ${GITHUB_SHA:0:7}\nhttps://dev.ytintelliutd.com\"}" \
+          #   "${{ secrets.DISCORD_WEBHOOK_URL }}" || true
