@@ -1,102 +1,179 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import "./App.css";
 
 export default function App() {
-  const canvasRef = useRef(null);
-  const [apiMessage, setApiMessage] = useState("Loading...");
+  const [channelInput, setChannelInput] = useState("");
+  const [channelData, setChannelData] = useState(null);
+  const [videos, setVideos] = useState([]);
+  const [analysis, setAnalysis] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [claims, setClaims] = useState([]);
 
-  // For video metadata fetching
-  const [videoId, setVideoId] = useState("VID001");
-  const [videoMeta, setVideoMeta] = useState(null);
-  const [videoError, setVideoError] = useState("");
+const fetchJSON = async (url) => {
+  const res = await fetch(url);
 
+  if (!res.ok) {
+    throw new Error(`Request failed: ${res.status}`);
+  }
 
+  const contentType = res.headers.get("content-type");
 
-  useEffect(() => {
-    fetch("/api/hello")
-      .then((r) => r.json())
-      .then((data) => setApiMessage(data.message))
-      .catch(() => setApiMessage("Failed to reach Flask API"));
-  }, []);
+  if (!contentType || !contentType.includes("application/json")) {
+    throw new Error("Response was not JSON");
+  }
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  return res.json();
+};  
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+const handleAnalyze = async () => {
+  try {
+    setLoading(true);
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.font = "20px sans-serif";
-    ctx.fillText("Team 1!! Lets Go!", 20, 40);
-    ctx.font = "16px sans-serif";
-    ctx.fillText(apiMessage, 20, 80);
-  }, [apiMessage]);
+    // ---- MOCK DATA (Frontend Demo Mode) ----
+    const channels = [
+      { channel_id: "1", name: "TechTruth", subscriber_count: 125000 },
+      { channel_id: "2", name: "DailyNews", subscriber_count: 98000 },
+      { channel_id: "3", name: "GamingLeaks", subscriber_count: 210000 },
+    ];
 
-  // Function to fetch video metadata
-  const handleFetchMetadata = () => {
-    setVideoError("");
-    setVideoMeta(null);
+    const videos = [
+      { video_id: "v1", title: "AI is Taking Over", channel_id: "1" },
+      { video_id: "v2", title: "Breaking News Today", channel_id: "2" },
+      { video_id: "v3", title: "Top 10 Gaming Rumors", channel_id: "3" },
+      { video_id: "v4", title: "Future of Tech", channel_id: "1" },
+    ];
 
-    fetch(`/api/video/${videoId}`)
-      .then((r) => {
-        if (!r.ok) {
-          throw new Error("Failed to fetch video metadata");
-        }
-        return r.json();
-      })
-      .then((data) => {
-        setVideoMeta(data);
-      })
-      .catch((err) => {
-        console.error(err);
-        setVideoError("Could not load video metadata. Check the ID or backend.");
-      });
-  };
+    const claims = [
+      {
+        claim_id: "c1",
+        video_id: "v1",
+        text: "AI will replace 80% of jobs by 2030",
+        confidence: 0.72,
+        status: "Unverified",
+        category: "Technology"
+      },
+      {
+        claim_id: "c2",
+        video_id: "v1",
+        text: "ChatGPT passed the bar exam",
+        confidence: 0.91,
+        status: "Likely True",
+        category: "AI"
+      },
+      {
+        claim_id: "c3",
+        video_id: "v4",
+        text: "Quantum computing will break encryption soon",
+        confidence: 0.63,
+        status: "Speculative",
+        category: "Security"
+      }
+    ];
+      // -----------------------------------------
 
+    const matchedChannel = channels.find(c =>
+      c.name.toLowerCase().includes(channelInput.toLowerCase())
+    );
+
+    setChannelData(matchedChannel || null);
+
+    if (matchedChannel) {
+      const channelVideos = videos.filter(
+        v => v.channel_id === matchedChannel.channel_id
+      );
+      setVideos(channelVideos);
+      const videoClaims = claims.filter(
+        c => channelVideos.some(v => v.video_id === c.video_id)
+      );
+      setClaims(videoClaims);
+    }
+
+  } catch (error) {
+    console.error("Error loading data:", error);
+    alert("Error loading demo data.");
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
-    <div style={{ padding: 16, fontFamily: "sans-serif" }}>
-      <h1>Youtube Intelligence Platform - BRANDSAFE</h1>
-      <p><b>API says:</b> {apiMessage}</p>
+    <div className="app">
 
-      <canvas
-        ref={canvasRef}
-        width={640}
-        height={180}
-        style={{ border: "1px solid #ccc", display: "block", marginTop: 12 }}
-      />
-      {/* --- Video Metadata Lookup UI --- */}
-      <hr style={{ marginTop: 24, marginBottom: 16 }} />
-
-      <h2>Video Metadata Lookup</h2>
-
-      <div style={{ marginBottom: 8 }}>
-        <label>
-          Enter Video ID:{" "}
-          <input value={videoId} onChange={(e) => setVideoId(e.target.value)}
-            style={{ padding: 4, marginRight: 8 }}
-          />
-        </label>
-        <button onClick={handleFetchMetadata}>Fetch Metadata</button>
+      {/* SEARCH */}
+      <div className="search-container">
+        <input
+          type="text"
+          placeholder="Enter YouTube channel name or URL..."
+          value={channelInput}
+          onChange={(e) => setChannelInput(e.target.value)}
+          className="search-input"
+        />
+        <button onClick={handleAnalyze} className="search-button">
+          Analyze
+        </button>
       </div>
 
-      {videoError && (
-        <p style={{ color: "red" }}>{videoError}</p>
+      {loading && <p>Fetching metadata & analyzing...</p>}
+
+      {/* CHANNEL SUMMARY */}
+      {channelData && (
+        <div className="channel-card">
+          <h2>{channelData.name}</h2>
+          <div className="channel-stats">
+            <div>
+              <strong>{channelData.subscriber_count.toLocaleString()}</strong>
+              <p>Subscribers</p>
+            </div>
+            <div>
+              <strong>{videos.length}</strong>
+              <p>Videos Analyzed</p>
+            </div>
+            <div>
+              <strong>
+                {claims.length}
+              </strong>
+              <p>Total Claims Found</p>
+            </div>
+          </div>
+        </div>
       )}
 
-      {videoMeta && (
-        <div style={{ marginTop: 12 }}>
-          <h3>{videoMeta.title}</h3>
-          <p><b>Description:</b> {videoMeta.description}</p>
-          <p>
-            <b>Channel:</b> {videoMeta.channel.name} (
-            {videoMeta.channel.subscriber_count} subscribers)
-          </p>
-          <p>
-            <b>Views:</b> {videoMeta.view_count} | <b>Likes:</b>{" "}
-            {videoMeta.like_count} | <b>Comments:</b>{" "}
-            {videoMeta.comment_count}
-          </p>
+      {/* VIDEO + CLAIMS SECTION */}
+      {videos.length > 0 && (
+        <div className="video-section">
+          <h3>Recent Videos</h3>
+
+          <div className="video-list">
+            {videos.map((video) => {
+              const videoSpecificClaims = claims.filter(
+                (c) => c.video_id === video.video_id
+              );
+
+              return (
+                <div key={video.video_id} className="video-card">
+                  <div>
+                    <h4>{video.title}</h4>
+
+                    {videoSpecificClaims.length === 0 && (
+                      <p>No claims detected.</p>
+                    )}
+
+                    {videoSpecificClaims.map((claim) => (
+                      <div key={claim.claim_id} className="claim-card">
+                        <p><strong>Claim:</strong> {claim.text}</p>
+                        <p><strong>Category:</strong> {claim.category}</p>
+                        <p>
+                          <strong>Status:</strong> {claim.status} |{" "}
+                          <strong>Confidence:</strong>{" "}
+                          {(claim.confidence * 100).toFixed(0)}%
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
