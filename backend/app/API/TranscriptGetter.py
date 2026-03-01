@@ -9,12 +9,9 @@ class TranscriptGetter:
     
     def __init__(self):
         pass
-    
-    #def __init__(self, video_id):
-    #    self.video_id = video_id
-    #    self.transcript = self.getTranscript(video_id)
         
-    def getTranscript(self, video_id: str):
+        
+    def get_transcript(self, video_id: str):
         video_id = str(video_id)
         
         ytt_api = YouTubeTranscriptApi()
@@ -36,10 +33,18 @@ class TranscriptGetter:
             print(f"An exception occured:  {type(error).__name__}", file=sys.stderr)
             
             
-    def getTranscriptFromURL(self, url):
-        # Credit for the regex: https://stackoverflow.com/questions/2936467/parse-youtube-video-id-using-preg-match/6382259#6382259
-        # (?:youtube(?:-nocookie)?\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\.be/)([^"&?/\s]{11})
+    def get_transcripts(self, video_ids : list):
         
-        video_id = re.findall(r'(?:youtube(?:-nocookie)?\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\.be/)([^"&?/\s]{11})', url)[0]
+        transcripts = []
+        
+        for id in video_ids:
+            transcripts.append(self.get_transcript(id))
+            
+        return transcripts    
+            
+    def get_transcript_from_URL(self, url):
+        # Credit for the regex: https://stackoverflow.com/questions/2936467/parse-youtube-video-id-using-preg-match/6382259#6382259
+        # (?:youtube(?:-nocookie)?\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\.be/)([^"&?/\s]{11})        
+        video_id = re.findall(r'(?:youtube(?:-nocookie)?\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?|shorts)/|.*[?&]v=)|youtu\.be/)([^\"&?/\s]{11})', url)[0]
         self.getTranscript(video_id)
             
