@@ -32,6 +32,7 @@ class MetadataGetter:
             "published_at": video_data['snippet']['publishedAt'],
             "channel_title": video_data['snippet']['channelTitle'],
             "tags": video_data['snippet'].get('tags', []),
+            
             "view_count": video_data['statistics'].get('viewCount'),
             "like_count": video_data['statistics'].get('likeCount'),
             "comment_count": video_data['statistics'].get('commentCount'),
@@ -40,6 +41,13 @@ class MetadataGetter:
         
         return metadata
         
+        
+    def get_channel_info(self, channel : str):
+        pass
+        
+        
+    def get_n_recent_videos_from(self, channel : str, n : int):
+        pass
         
     
 def __main__():
