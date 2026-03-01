@@ -57,6 +57,7 @@ if __name__ == "__main__":
             print(f"Tokens: {result.usage_metadata.total_token_count}")
         print(result)
     else:
-        FormattedOutput = gem.JSONWrapper(raw)
+        FormattedOutput = gem.JSONWrapper(result)
         print("\n--JSON--")
+
         print(FormattedOutput)
