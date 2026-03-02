@@ -1,6 +1,12 @@
-from flask import Flask, jsonify
+from email.mime import text
+from unittest import result
+
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 import sqlite3
+from collection.services.VideosService import VideosService
+
+
 
 def get_db():
     conn = sqlite3.connect("yip.db")
@@ -10,6 +16,8 @@ def get_db():
 
 def create_app() -> Flask:
     app = Flask(__name__)
+    videos_service = VideosService()
+
     CORS(app, resources={r"/api/*": {"origins": ["http://69.162.119.131:5173"]}})
 
     @app.get("/api/hello")
@@ -125,6 +133,59 @@ def create_app() -> Flask:
 
         conn.close()
         return jsonify(video_data)
+    
+    @app.get("/api/process_video/<video_id>")
+    def process_video(video_id):
+        result = videos_service.process_video(video_id)
+        return jsonify(result)
+    
+    @app.get("/api/query")
+    def query():
+        text = request.args.get("text", "").strip()
+        if not text:
+            return jsonify([])
+
+        conn = get_db()
+        cur = conn.cursor()
+
+        # 1. Find matching claims
+        cur.execute("""
+            SELECT * FROM claims
+            WHERE claim_text LIKE ?
+        """, (f"%{text}%",))
+        claim_rows = cur.fetchall()
+
+        results = []
+
+        for claim in claim_rows:
+            claim_dict = dict(claim)
+
+            # 2. Get video info
+            cur.execute("SELECT * FROM videos WHERE video_id = ?", (claim["video_id"],))
+            video = cur.fetchone()
+            claim_dict["video"] = dict(video) if video else None
+
+            # 3. Get channel info
+            if video:
+                cur.execute("SELECT * FROM channels WHERE channel_id = ?", (video["channel_id"],))
+                channel = cur.fetchone()
+                claim_dict["channel"] = dict(channel) if channel else None
+
+            # 4. Get narratives for this claim
+            cur.execute("""
+                SELECT narratives.*
+                FROM narratives
+                JOIN claim_narrative_map ON narratives.id = claim_narrative_map.narrative_id
+                WHERE claim_narrative_map.claim_id = ?
+            """, (claim["id"],))
+            claim_dict["narratives"] = [dict(n) for n in cur.fetchall()]
+
+            results.append(claim_dict)
+
+        conn.close()
+        return jsonify(results)
+
+
 
 
 

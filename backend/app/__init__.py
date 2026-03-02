@@ -1,4 +1,1 @@
-
-def get_app():
-    from app.app import app
-    return app
+# backend/app/__init__.py
