@@ -91,7 +91,7 @@ class MetadataGetter:
             return comments
             
         except Exception as e:
-            print((f"Could not fetch comments for {video_id}: {e}") # not exactly sure where we are logging errors yet
+            print(f"Could not fetch comments for {video_id}: {e}") # not exactly sure where we are logging errors yet
             return []
     
         
