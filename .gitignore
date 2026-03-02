@@ -1,3 +1,6 @@
 /backend/app/__pycache__/
 /backend/app/API/__pycache__/
 /backend/app/tests/__pycache__/
+/backend/app/databases/yip.db
+/backend/collection/services/__pycache__/
+/backend/collection/__pycache__/
