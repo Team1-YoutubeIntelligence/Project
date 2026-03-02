@@ -5,7 +5,6 @@ from backend.Config import YOUTUBE_API
 class YouTubeAPI:
 
     def __init__(self):
-        print(YOUTUBE_API)
         self.MetadataGetter = MetadataGetter(YOUTUBE_API)
         self.TranscriptGetter = TranscriptGetter()
         
