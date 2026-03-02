@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Python
 __pycache__/
 *.py[cod]
@@ -36,3 +37,11 @@ Thumbs.db
 # Logs
 *.log
 logs/
+=======
+/backend/app/__pycache__/
+/backend/app/API/__pycache__/
+/backend/app/tests/__pycache__/
+/backend/app/databases/yip.db
+/backend/collection/services/__pycache__/
+/backend/collection/__pycache__/
+>>>>>>> 0219b1b (git ignore fixed)
