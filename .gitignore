@@ -4,3 +4,4 @@
 /backend/app/databases/yip.db
 /backend/collection/services/__pycache__/
 /backend/collection/__pycache__/
+/backend/__pycache__/
