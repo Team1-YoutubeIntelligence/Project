@@ -19,11 +19,13 @@ def update_database_with_new_channels():
 
     creator_ids = []
 
-    with open(CREATOR_LIST_PATH, 'r') as f:
+    with open(CREATOR_LIST_PATH, 'r', encoding='utf-8') as f:
         creator_ids = [line.strip() for line in f.readlines()]
     
     
+    
     for creator_id in creator_ids:
+        print (f"Processing creator ID: {creator_id}")
         channel_info = youtube_api.get_channel_info(creator_id)
 
         if channel_info is None:
