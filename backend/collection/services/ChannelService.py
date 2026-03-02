@@ -1,19 +1,27 @@
 #will provide a method to update teh database with new channels in the creator
 #test list
-import app.API.YouTubeAPI as YouTubeAPI
+
+import os
+
+import backend.app.API.YouTubeAPI as YouTubeAPI
 import sqlite3
+
+PATH_TO_CREATOR_TEST_LIST = os.path.join(os.path.dirname(__file__), '..', 'creator_test_list.txt')
+PATH_TO_DATABASE = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
 def update_database_with_new_channels():
     print("Updating database with new channels...")
 
     creator_ids = []
 
-    with open('../creator_test_list.txt', 'r') as f:
+    with open(PATH_TO_CREATOR_TEST_LIST, 'r', encoding='utf-8') as f:
         creator_ids = [line.strip() for line in f.readlines()]
     
+    youtube_api = YouTubeAPI.YouTubeAPI()
     
     for creator_id in creator_ids:
-        channel_info = YouTubeAPI.get_channel_info(creator_id)
+
+        channel_info = youtube_api.get_channel_info(creator_id)
 
         if channel_info is None:
             print(f"Failed to fetch channel info for {creator_id}")
@@ -28,7 +36,7 @@ def update_database_with_new_channels():
 
 
 def insert_channel_into_database(channel_info:dict):
-    conn = sqlite3.connect('yip.db') 
+    conn = sqlite3.connect(PATH_TO_DATABASE) 
     cur = conn.cursor()
     
     cur.execute(
@@ -47,7 +55,7 @@ def insert_channel_into_database(channel_info:dict):
     conn.close()
     
 def check_if_channel_exists(channel_id):
-    conn = sqlite3.connect('yip.db') 
+    conn = sqlite3.connect(PATH_TO_DATABASE) 
     cur = conn.cursor()
     cur.execute("SELECT * FROM channels WHERE channel_id = ?", (channel_id,))
     existing_channel = cur.fetchone()

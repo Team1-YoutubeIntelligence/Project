@@ -1,33 +1,13 @@
 from googleapiclient.discovery import build
-import unicodedata
-import re
 
-DASH_MAP = str.maketrans({
-    '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2013': '-', '\u2014': '-', '\u2015': '-',
-    '\u2212': '-', '\uFE58': '-', '\uFE63': '-', '\uFF0D': '-'
-})
 
-VALID_ID_CHARS = re.compile(r'[^A-Za-z0-9_-]')
+
 class MetadataGetter:
     
-
     
     def __init__(self, api_key):
         self.youtube = build('youtube', 'v3', developerKey=api_key)
-    
-    def _sanitize_channel_id(self, channel_id: str) -> str:
-        """Normalize various characters to standard ASCII"""
         
-        try:
-            channel_id = channel_id.encode('windows-1252').decode('utf-8')
-        except UnicodeError: 
-            pass
-        
-        channel_id = unicodedata.normalize('NFKC', channel_id)
-        
-        channel_id = channel_id.translate(DASH_MAP)
-        
-        return VALID_ID_CHARS.sub('', channel_id)
     
     def get_video_metadata(self, video_id : str):
         video_id = str(video_id)
@@ -97,15 +77,13 @@ class MetadataGetter:
         
     def get_channel_info(self, channel_id : str):
         
-        channel_id = self._sanitize_channel_id(channel_id)
-        
+        # request channel details
+        # 'snippet' contains name/desc/date, 'statistics' contains sub count
         request = self.youtube.channels().list(
             part="snippet,statistics",
             id=channel_id
         )
         response = request.execute()
-
-        print(f"Channel ID: {channel_id}, API Response: {response}")
         
         if not response['items']:
             return "Channel not found."
@@ -130,8 +108,6 @@ class MetadataGetter:
     def get_channel_info_batch(self, channel_ids : list):
         # helps limit api calls
         
-        # Sanitize all channel IDs
-        channel_ids = [self._sanitize_channel_id(cid) for cid in channel_ids]
         ids_string = ','.join(channel_ids)
         
         # request 50 channels at once
@@ -161,7 +137,6 @@ class MetadataGetter:
         
     def get_n_recent_videos_from(self, channel_id : str, n : int):
         
-        channel_id = self._sanitize_channel_id(channel_id)
         channel_request = self.youtube.channels().list(
             part="contentDetails",
             id=channel_id
@@ -221,7 +196,6 @@ class MetadataGetter:
         
     def get_n_recent_video_ids(self, channel_id : str, n : int):
         
-        channel_id = self._sanitize_channel_id(channel_id)
         channel_request = self.youtube.channels().list(
             part="contentDetails",
             id=channel_id
