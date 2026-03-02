@@ -1,42 +1,11 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-dist/
-build/
-.venv/
-venv/
-env/
-.venv312/
-backend/app/databases/chroma_db/
-
-# Node
-node_modules/
-frontend/dist/
-
-# Database
-*.db
-backend/app/databases/chroma_db/
-
-
-# Transcripts
-*.transcript
-
-# Environment
+/backend/app/__pycache__/
+/backend/app/API/__pycache__/
+/backend/app/tests/__pycache__/__pycache__/
+*.pyc
+*.pyo
 .env
-.env.local
-.env.production
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-*.log
-logs/
+venv/
+node_modules/
+dist/
+*.db
+*.sqlite
