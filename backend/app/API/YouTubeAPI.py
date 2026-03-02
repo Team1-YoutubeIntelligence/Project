@@ -1,14 +1,13 @@
-
-import MetadataGetter
-import TranscriptGetter
+from backend.app.API.MetadataGetter import MetadataGetter
+from backend.app.API.TranscriptGetter import TranscriptGetter
+from backend.Config import YOUTUBE_API
 
 class YouTubeAPI:
 
-    
     def __init__(self):
-        self.MetadataGetter = MetadataGetter.MetadataGetter(YT_API_KEY)
-        self.TranscriptGetter = TranscriptGetter.TranscriptGetter()
-        
+        print(YOUTUBE_API)
+        self.MetadataGetter = MetadataGetter(YOUTUBE_API)
+        self.TranscriptGetter = TranscriptGetter()
         
     def get_channel_info(self, creator_id : str):
         return self.MetadataGetter.get_channel_info(creator_id)
