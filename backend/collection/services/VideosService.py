@@ -12,7 +12,7 @@ class VideosService:
         # ---------------------------------------------------------
         # IMPORTANT: Insert your YouTube API key here
         # ---------------------------------------------------------
-        YOUTUBE_API_KEY = "HERE_IS_WHERE_YOU_PUT_YOUR_KEY"
+        YOUTUBE_API_KEY = "!!!!!!!!!!!!!YOUR_YOUTUBE_API_KEY!!!!!!!!"
         # ---------------------------------------------------------
 
         # Initialize services
@@ -34,7 +34,7 @@ class VideosService:
         """, (
             video_id,
             metadata.get("title"),
-            metadata.get("description"),   # or metadata.get("channel") depending on your schema
+            metadata.get("channel"),   # or metadata.get("description") depending on your schema
             metadata.get("published_at")
         ))
 
@@ -64,4 +64,89 @@ class VideosService:
         return {
             "video_id": video_id,
             "claims_added": len(claims)
+        }
+
+    def video_exists(self, video_id):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT 1 FROM videos WHERE video_id = ?", (video_id,))
+        exists = cursor.fetchone() is not None
+
+        conn.close()
+        return exists
+        
+    def insert_video_metadata(self, video, channel_id):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        cursor.execute("""
+                INSERT INTO videos (
+                    video_id,
+                    title,
+                    channel,
+                    published_at,
+                    duration,
+                    view_count,
+                    comment_count
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                video["video_id"],
+                video["title"],
+                channel_id,
+                video["published_at"],
+                video["duration"],
+                video["view_count"],
+                video["comment_count"]
+            ))
+
+        conn.commit()
+        conn.close()
+
+    def insert_transcript(self, video_id, transcript_chunks):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        for i, chunk in enumerate(transcript_chunks):
+            cursor.execute("""
+                INSERT INTO transcripts (video_id, chunk_index, text)
+                VALUES (?, ?, ?)
+            """, (video_id, i, chunk["text"]))
+
+        conn.commit()
+        conn.close()
+
+    def fetch_new_videos(self, channel_id, nCount):
+        # 1. Fetch the N most recent videos from the channel
+        videos = self.metadata_getter.get_n_recent_videos_from(channel_id, nCount)
+
+        new_videos_added = 0
+
+        for video in videos:
+            video_id = video["video_id"]
+
+            # 2. Skip if video already exists (idempotency)
+            if self.video_exists(video_id):
+                continue
+
+            # 3. Insert metadata for the new video
+            self.insert_video_metadata(video, channel_id)
+
+            # 4. Fetch transcript (error‑resilient)
+            try:
+                transcript_chunks = self.transcript_getter.get_transcript(video_id)
+            except Exception as e:
+                print(f"[ERROR] Transcript fetch failed for {video_id}: {e}")
+                continue
+
+            # 5. Insert transcript chunks
+            self.insert_transcript(video_id, transcript_chunks)
+
+            new_videos_added += 1
+
+        return {
+            "requested": nCount,
+            "processed": len(videos),
+            "new_videos_added": new_videos_added
         }
