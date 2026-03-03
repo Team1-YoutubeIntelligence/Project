@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS channels (
     channel_id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT,
+	profile_picture_url TEXT,
     subscriber_count INTEGER DEFAULT 0,
     created_at TEXT
 );
