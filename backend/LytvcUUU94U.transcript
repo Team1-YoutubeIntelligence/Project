@@ -1,0 +1,1452 @@
+[
+    {
+        "text": "Hey guys, Spirit of the Law here.",
+        "start": 1.04,
+        "duration": 3.68
+    },
+    {
+        "text": "Obviously, there are a lot of new units,",
+        "start": 3.12,
+        "duration": 3.44
+    },
+    {
+        "text": "mechanics, and civilizations to cover",
+        "start": 4.72,
+        "duration": 3.6
+    },
+    {
+        "text": "these days, but something important's",
+        "start": 6.56,
+        "duration": 3.52
+    },
+    {
+        "text": "cropped up. So, put everything else on",
+        "start": 8.32,
+        "duration": 3.6
+    },
+    {
+        "text": "hold for a moment. We have to talk about",
+        "start": 10.08,
+        "duration": 4.32
+    },
+    {
+        "text": "farms. [music] The latest AoE2 patch had",
+        "start": 11.92,
+        "duration": 4.16
+    },
+    {
+        "text": "three surprising changes related to",
+        "start": 14.4,
+        "duration": 3.44
+    },
+    {
+        "text": "farming. And in this video, that's what",
+        "start": 16.08,
+        "duration": 3.84
+    },
+    {
+        "text": "we're going to dig into. I won't bury",
+        "start": 17.84,
+        "duration": 3.84
+    },
+    {
+        "text": "the lead. The big one is a change to",
+        "start": 19.92,
+        "duration": 3.68
+    },
+    {
+        "text": "farming upgrades, which are now going to",
+        "start": 21.68,
+        "duration": 3.439
+    },
+    {
+        "text": "give at least some benefit to [music]",
+        "start": 23.6,
+        "duration": 3.599
+    },
+    {
+        "text": "existing farms. This isn't really",
+        "start": 25.119,
+        "duration": 3.761
+    },
+    {
+        "text": "happening out of nowhere. Farm upgrades",
+        "start": 27.199,
+        "duration": 3.361
+    },
+    {
+        "text": "have always had a unique hurdle in that",
+        "start": 28.88,
+        "duration": 3.12
+    },
+    {
+        "text": "they took a long time to have an",
+        "start": 30.56,
+        "duration": 3.6
+    },
+    {
+        "text": "appreciable impact. Just to frame the",
+        "start": 32.0,
+        "duration": 4.0
+    },
+    {
+        "text": "issue, consider double bit axe, which",
+        "start": 34.16,
+        "duration": 3.68
+    },
+    {
+        "text": "competes for priority with horse collar",
+        "start": 36.0,
+        "duration": 4.48
+    },
+    {
+        "text": "in early feudal age. It takes 25 seconds",
+        "start": 37.84,
+        "duration": 3.84
+    },
+    {
+        "text": "to research, but [music] then",
+        "start": 40.48,
+        "duration": 2.64
+    },
+    {
+        "text": "immediately improves your lumberjack",
+        "start": 41.68,
+        "duration": 3.68
+    },
+    {
+        "text": "gather rate by 20%. So, with even a",
+        "start": 43.12,
+        "duration": 3.84
+    },
+    {
+        "text": "handful of villagers on wood, we start",
+        "start": 45.36,
+        "duration": 3.359
+    },
+    {
+        "text": "talking about a roughly 4-minute payback",
+        "start": 46.96,
+        "duration": 3.759
+    },
+    {
+        "text": "time being realistic. [music] Contrast",
+        "start": 48.719,
+        "duration": 3.84
+    },
+    {
+        "text": "that with horse collar where even if you",
+        "start": 50.719,
+        "duration": 3.441
+    },
+    {
+        "text": "get it just before you place your first",
+        "start": 52.559,
+        "duration": 3.121
+    },
+    {
+        "text": "farm and everything's perfect, [music]",
+        "start": 54.16,
+        "duration": 2.719
+    },
+    {
+        "text": "you didn't really have anything",
+        "start": 55.68,
+        "duration": 2.879
+    },
+    {
+        "text": "different happen because of horsellar",
+        "start": 56.879,
+        "duration": 3.601
+    },
+    {
+        "text": "until almost 9 minutes later when the",
+        "start": 58.559,
+        "duration": 3.601
+    },
+    {
+        "text": "farm comes out for receding, delaying",
+        "start": 60.48,
+        "duration": 3.71
+    },
+    {
+        "text": "that farm reed by roughly 4 minutes.",
+        "start": 62.16,
+        "duration": 4.4
+    },
+    {
+        "text": "[music] Even then, once you reed it with",
+        "start": 64.19,
+        "duration": 4.13
+    },
+    {
+        "text": "or without the farm upgrade, you spent",
+        "start": 66.56,
+        "duration": 3.68
+    },
+    {
+        "text": "the same amount of wood at that point.",
+        "start": 68.32,
+        "duration": 3.839
+    },
+    {
+        "text": "So even 15 minutes after initially",
+        "start": 70.24,
+        "duration": 3.44
+    },
+    {
+        "text": "getting the tech, it's hard to really",
+        "start": 72.159,
+        "duration": 4.081
+    },
+    {
+        "text": "say you're ahead. Over the long run, you",
+        "start": 73.68,
+        "duration": 4.0
+    },
+    {
+        "text": "do eventually save a lot of wood through",
+        "start": 76.24,
+        "duration": 3.28
+    },
+    {
+        "text": "a better wood to food conversion ratio.",
+        "start": 77.68,
+        "duration": 3.759
+    },
+    {
+        "text": "And there's undeniably value to delaying",
+        "start": 79.52,
+        "duration": 3.919
+    },
+    {
+        "text": "that receding on all your farms, even by",
+        "start": 81.439,
+        "duration": 3.601
+    },
+    {
+        "text": "a few minutes each. But there's always",
+        "start": 83.439,
+        "duration": 3.04
+    },
+    {
+        "text": "been this unusually [music] long delay",
+        "start": 85.04,
+        "duration": 3.2
+    },
+    {
+        "text": "before the farm techs feel like they do",
+        "start": 86.479,
+        "duration": 4.401
+    },
+    {
+        "text": "anything until now. Admittedly, heavy",
+        "start": 88.24,
+        "duration": 3.839
+    },
+    {
+        "text": "plow [music] was kind of an exception",
+        "start": 90.88,
+        "duration": 2.96
+    },
+    {
+        "text": "because it gives farmers plus one carry",
+        "start": 92.079,
+        "duration": 3.761
+    },
+    {
+        "text": "capacity. So, there was a more immediate",
+        "start": 93.84,
+        "duration": 3.52
+    },
+    {
+        "text": "benefit in [music] that case. But the",
+        "start": 95.84,
+        "duration": 3.2
+    },
+    {
+        "text": "point is that the new change giving",
+        "start": 97.36,
+        "duration": 4.0
+    },
+    {
+        "text": "existing farms more food is a big deal",
+        "start": 99.04,
+        "duration": 4.079
+    },
+    {
+        "text": "as it means finally that delay between",
+        "start": 101.36,
+        "duration": 3.36
+    },
+    {
+        "text": "researching the tech and feeling a",
+        "start": 103.119,
+        "duration": 3.201
+    },
+    {
+        "text": "benefit is quite a bit shorter. [music]",
+        "start": 104.72,
+        "duration": 3.439
+    },
+    {
+        "text": "Though, how much shorter? The devil is",
+        "start": 106.32,
+        "duration": 4.56
+    },
+    {
+        "text": "in the details. There's a few ways they",
+        "start": 108.159,
+        "duration": 4.24
+    },
+    {
+        "text": "could have implemented this, and we'll",
+        "start": 110.88,
+        "duration": 3.04
+    },
+    {
+        "text": "take horse collar as the example.",
+        "start": 112.399,
+        "duration": 4.08
+    },
+    {
+        "text": "Changing your farms from holding 175 to",
+        "start": 113.92,
+        "duration": 5.519
+    },
+    {
+        "text": "250 food. The most generous way to have",
+        "start": 116.479,
+        "duration": 4.561
+    },
+    {
+        "text": "the tech affect existing [music] farms",
+        "start": 119.439,
+        "duration": 3.761
+    },
+    {
+        "text": "would be to simply add 75 food to all of",
+        "start": 121.04,
+        "duration": 3.759
+    },
+    {
+        "text": "them, regardless of how much food they",
+        "start": 123.2,
+        "duration": 3.599
+    },
+    {
+        "text": "have left. Though, the devs didn't do it",
+        "start": 124.799,
+        "duration": 4.16
+    },
+    {
+        "text": "that way. Instead, they explicitly say",
+        "start": 126.799,
+        "duration": 3.547
+    },
+    {
+        "text": "it's proportional to how much food",
+        "start": 128.959,
+        "duration": 3.041
+    },
+    {
+        "text": "[music] is left. And if we graph the",
+        "start": 130.346,
+        "duration": 3.174
+    },
+    {
+        "text": "amount of food we've taken from the farm",
+        "start": 132.0,
+        "duration": 3.2
+    },
+    {
+        "text": "on the x-axis and the food that",
+        "start": 133.52,
+        "duration": 3.76
+    },
+    {
+        "text": "horsecollar adds to the farm on y,",
+        "start": 135.2,
+        "duration": 3.679
+    },
+    {
+        "text": "clearly if it's a brand new farm we",
+        "start": 137.28,
+        "duration": 2.959
+    },
+    {
+        "text": "haven't touched yet, it'll get the full",
+        "start": 138.879,
+        "duration": 4.561
+    },
+    {
+        "text": "plus 75. Whereas if we've collected 175",
+        "start": 140.239,
+        "duration": 4.72
+    },
+    {
+        "text": "food from the farm to the point it's",
+        "start": 143.44,
+        "duration": 3.36
+    },
+    {
+        "text": "basically exhausted, the tech will add",
+        "start": 144.959,
+        "duration": 4.321
+    },
+    {
+        "text": "nothing. Intuitively, the wording of",
+        "start": 146.8,
+        "duration": 4.159
+    },
+    {
+        "text": "proportional implies that it's then just",
+        "start": 149.28,
+        "duration": 3.44
+    },
+    {
+        "text": "a straight line where if we've half",
+        "start": 150.959,
+        "duration": 3.441
+    },
+    {
+        "text": "collected from a farm, we get half the",
+        "start": 152.72,
+        "duration": 4.4
+    },
+    {
+        "text": "benefit of horse collar or plus 37 or 38",
+        "start": 154.4,
+        "duration": 5.52
+    },
+    {
+        "text": "food. The blue line is not what you get",
+        "start": 157.12,
+        "duration": 4.56
+    },
+    {
+        "text": "when you actually test it out though and",
+        "start": 159.92,
+        "duration": 3.599
+    },
+    {
+        "text": "instead they square the remaining amount",
+        "start": 161.68,
+        "duration": 3.68
+    },
+    {
+        "text": "of food. So the relationship looks like",
+        "start": 163.519,
+        "duration": 4.8
+    },
+    {
+        "text": "this red line. It seems counterintuitive",
+        "start": 165.36,
+        "duration": 4.239
+    },
+    {
+        "text": "and [music] given this as an equation",
+        "start": 168.319,
+        "duration": 3.121
+    },
+    {
+        "text": "for farming using the route might have",
+        "start": 169.599,
+        "duration": 3.761
+    },
+    {
+        "text": "been more appropriate. But I carefully",
+        "start": 171.44,
+        "duration": 3.439
+    },
+    {
+        "text": "double check the numbers and this is",
+        "start": 173.36,
+        "duration": 3.36
+    },
+    {
+        "text": "what [music] I got with a halfus farm",
+        "start": 174.879,
+        "duration": 4.0
+    },
+    {
+        "text": "only giving a quarter of the boost and",
+        "start": 176.72,
+        "duration": 3.92
+    },
+    {
+        "text": "by a third of a farm left you only get",
+        "start": 178.879,
+        "duration": 4.401
+    },
+    {
+        "text": "about 10% of its effect or plus 7 or",
+        "start": 180.64,
+        "duration": 4.64
+    },
+    {
+        "text": "eight food in this case. Technically,",
+        "start": 183.28,
+        "duration": 3.599
+    },
+    {
+        "text": "this is still proportional, but [music]",
+        "start": 185.28,
+        "duration": 3.36
+    },
+    {
+        "text": "is a conscious choice made by the devs",
+        "start": 186.879,
+        "duration": 2.881
+    },
+    {
+        "text": "that tells us something interesting",
+        "start": 188.64,
+        "duration": 2.64
+    },
+    {
+        "text": "about what they may be intending with",
+        "start": 189.76,
+        "duration": 4.32
+    },
+    {
+        "text": "this change. The idea seems to be first",
+        "start": 191.28,
+        "duration": 4.319
+    },
+    {
+        "text": "off, they want to remove the punishment",
+        "start": 194.08,
+        "duration": 2.72
+    },
+    {
+        "text": "of constructing a farm [music]",
+        "start": 195.599,
+        "duration": 3.041
+    },
+    {
+        "text": "immediately before a technology is",
+        "start": 196.8,
+        "duration": 3.92
+    },
+    {
+        "text": "researched. Heavy plow, for instance,",
+        "start": 198.64,
+        "duration": 4.08
+    },
+    {
+        "text": "takes 40 seconds to research and a farm",
+        "start": 200.72,
+        "duration": 4.32
+    },
+    {
+        "text": "takes just 15 seconds to make. So, you'd",
+        "start": 202.72,
+        "duration": 4.08
+    },
+    {
+        "text": "have this awkward in between time and",
+        "start": 205.04,
+        "duration": 3.279
+    },
+    {
+        "text": "also led to differing opinions about",
+        "start": 206.8,
+        "duration": 3.439
+    },
+    {
+        "text": "whether it was worth delaying any farm",
+        "start": 208.319,
+        "duration": 3.681
+    },
+    {
+        "text": "placement in feudal age until after",
+        "start": 210.239,
+        "duration": 4.161
+    },
+    {
+        "text": "horse collar or not. At this point",
+        "start": 212.0,
+        "duration": 3.68
+    },
+    {
+        "text": "though, you might as well get farm",
+        "start": 214.4,
+        "duration": 3.199
+    },
+    {
+        "text": "upgrades whenever you can, as that exact",
+        "start": 215.68,
+        "duration": 3.52
+    },
+    {
+        "text": "timing dance of the different upgrades",
+        "start": 217.599,
+        "duration": 3.761
+    },
+    {
+        "text": "is gone. And every civilization except",
+        "start": 219.2,
+        "duration": 4.399
+    },
+    {
+        "text": "Franks benefits from that aspect.",
+        "start": 221.36,
+        "duration": 4.08
+    },
+    {
+        "text": "There's now just a constant incentive to",
+        "start": 223.599,
+        "duration": 3.521
+    },
+    {
+        "text": "get them when you're able to. As even if",
+        "start": 225.44,
+        "duration": 3.68
+    },
+    {
+        "text": "you have, say, 10 farms averaging around",
+        "start": 227.12,
+        "duration": 3.839
+    },
+    {
+        "text": "70% of their food left, delaying",
+        "start": 229.12,
+        "duration": 3.6
+    },
+    {
+        "text": "Horcollar by a minute translates to",
+        "start": 230.959,
+        "duration": 3.521
+    },
+    {
+        "text": "about a 100 less food being added by",
+        "start": 232.72,
+        "duration": 4.32
+    },
+    {
+        "text": "horseller collectively. On the other",
+        "start": 234.48,
+        "duration": 4.08
+    },
+    {
+        "text": "hand, the way they've gone shows they're",
+        "start": 237.04,
+        "duration": 3.04
+    },
+    {
+        "text": "not really pushing to equalize the",
+        "start": 238.56,
+        "duration": 3.599
+    },
+    {
+        "text": "payoff time of farm and wood upgrades,",
+        "start": 240.08,
+        "duration": 4.159
+    },
+    {
+        "text": "as farms later in their cycle receive",
+        "start": 242.159,
+        "duration": 4.481
+    },
+    {
+        "text": "pretty poulry returns. If you have just",
+        "start": 244.239,
+        "duration": 4.72
+    },
+    {
+        "text": "10% of a farm left, you get less than",
+        "start": 246.64,
+        "duration": 4.56
+    },
+    {
+        "text": "one extra food from horsellar. So for",
+        "start": 248.959,
+        "duration": 3.521
+    },
+    {
+        "text": "those farms you think you're getting a",
+        "start": 251.2,
+        "duration": 3.679
+    },
+    {
+        "text": "benefit in 1, 2, or 3 minutes, it's not",
+        "start": 252.48,
+        "duration": 4.4
+    },
+    {
+        "text": "very much benefit, and the wood upgrades",
+        "start": 254.879,
+        "duration": 3.281
+    },
+    {
+        "text": "are still generally going to pay off",
+        "start": 256.88,
+        "duration": 3.199
+    },
+    {
+        "text": "faster with one exception we'll talk",
+        "start": 258.16,
+        "duration": 4.64
+    },
+    {
+        "text": "about in a minute. Even Sicilians who",
+        "start": 260.079,
+        "duration": 4.4
+    },
+    {
+        "text": "theoretically benefit the most from this",
+        "start": 262.8,
+        "duration": 4.0
+    },
+    {
+        "text": "change if you have 10% of a farm left",
+        "start": 264.479,
+        "duration": 4.16
+    },
+    {
+        "text": "you get just plus five food from crop",
+        "start": 266.8,
+        "duration": 4.56
+    },
+    {
+        "text": "rotation or about 15 more seconds before",
+        "start": 268.639,
+        "duration": 4.801
+    },
+    {
+        "text": "the next receding.",
+        "start": 271.36,
+        "duration": 3.839
+    },
+    {
+        "text": "The most interesting case remains heavy",
+        "start": 273.44,
+        "duration": 3.84
+    },
+    {
+        "text": "plow with that plus one carry capacity",
+        "start": 275.199,
+        "duration": 3.601
+    },
+    {
+        "text": "plus the fact a lot of farms at that",
+        "start": 277.28,
+        "duration": 2.96
+    },
+    {
+        "text": "point all have their current life",
+        "start": 278.8,
+        "duration": 3.36
+    },
+    {
+        "text": "extended at a time usually under a",
+        "start": 280.24,
+        "duration": 3.92
+    },
+    {
+        "text": "crunch for wood for extra town centers,",
+        "start": 282.16,
+        "duration": 4.479
+    },
+    {
+        "text": "siege workshops, a university, etc. And",
+        "start": 284.16,
+        "duration": 4.0
+    },
+    {
+        "text": "you might see players start to shift to",
+        "start": 286.639,
+        "duration": 3.681
+    },
+    {
+        "text": "even prioritize that over bow saw or at",
+        "start": 288.16,
+        "duration": 3.84
+    },
+    {
+        "text": "least there's less of an obvious gap",
+        "start": 290.32,
+        "duration": 4.159
+    },
+    {
+        "text": "between them value-wise. I'd understand",
+        "start": 292.0,
+        "duration": 4.24
+    },
+    {
+        "text": "an argument as all takes away a bit of",
+        "start": 294.479,
+        "duration": 3.44
+    },
+    {
+        "text": "strategy around the timing of those",
+        "start": 296.24,
+        "duration": 3.679
+    },
+    {
+        "text": "upgrades. Now, at the same time, the",
+        "start": 297.919,
+        "duration": 3.681
+    },
+    {
+        "text": "game doesn't usually make the timing of",
+        "start": 299.919,
+        "duration": 3.28
+    },
+    {
+        "text": "upgrades punishing like this. And",
+        "start": 301.6,
+        "duration": 3.68
+    },
+    {
+        "text": "fletching, for example, doesn't exclude",
+        "start": 303.199,
+        "duration": 4.401
+    },
+    {
+        "text": "existing units. So, farm upgrades were a",
+        "start": 305.28,
+        "duration": 3.919
+    },
+    {
+        "text": "bit of a weird outlier to have this sort",
+        "start": 307.6,
+        "duration": 3.12
+    },
+    {
+        "text": "of logic, probably because it was",
+        "start": 309.199,
+        "duration": 3.84
+    },
+    {
+        "text": "initially easier to code it that way.",
+        "start": 310.72,
+        "duration": 3.68
+    },
+    {
+        "text": "The big takeaway is a change",
+        "start": 313.039,
+        "duration": 3.121
+    },
+    {
+        "text": "incentivizes grabbing farm upgrades",
+        "start": 314.4,
+        "duration": 3.44
+    },
+    {
+        "text": "whenever you can sneak them in. But keep",
+        "start": 316.16,
+        "duration": 3.84
+    },
+    {
+        "text": "in mind, farms with under 70% of their",
+        "start": 317.84,
+        "duration": 3.76
+    },
+    {
+        "text": "starting food are getting less than half",
+        "start": 320.0,
+        "duration": 3.919
+    },
+    {
+        "text": "the benefit of those taxs and often a",
+        "start": 321.6,
+        "duration": 4.08
+    },
+    {
+        "text": "lot less than that. So it's probably not",
+        "start": 323.919,
+        "duration": 3.761
+    },
+    {
+        "text": "going to be as crazy or impactful as it",
+        "start": 325.68,
+        "duration": 4.64
+    },
+    {
+        "text": "sounds at first. Next though, while",
+        "start": 327.68,
+        "duration": 4.239
+    },
+    {
+        "text": "we're on the topic of farming, let us",
+        "start": 330.32,
+        "duration": 3.52
+    },
+    {
+        "text": "move on and clarify a bit of confusion",
+        "start": 331.919,
+        "duration": 3.84
+    },
+    {
+        "text": "surrounding a change to Poles and their",
+        "start": 333.84,
+        "duration": 4.079
+    },
+    {
+        "text": "farming. The last patch had a change for",
+        "start": 335.759,
+        "duration": 3.841
+    },
+    {
+        "text": "them that said newly built full works",
+        "start": 337.919,
+        "duration": 3.601
+    },
+    {
+        "text": "collect 10% of current food from",
+        "start": 339.6,
+        "duration": 4.08
+    },
+    {
+        "text": "existing farms instead of only newly",
+        "start": 341.52,
+        "duration": 4.399
+    },
+    {
+        "text": "built ones. Just a reminder, new farms",
+        "start": 343.68,
+        "duration": 3.6
+    },
+    {
+        "text": "built within a full works range",
+        "start": 345.919,
+        "duration": 3.921
+    },
+    {
+        "text": "instantly drop off 10% of their food. So",
+        "start": 347.28,
+        "duration": 5.359
+    },
+    {
+        "text": "a 250 food farm drops off 25 food",
+        "start": 349.84,
+        "duration": 5.04
+    },
+    {
+        "text": "instantly. At first, the wording of this",
+        "start": 352.639,
+        "duration": 3.761
+    },
+    {
+        "text": "change does seem reasonable as [music]",
+        "start": 354.88,
+        "duration": 2.879
+    },
+    {
+        "text": "maybe you have a farm around your town",
+        "start": 356.4,
+        "duration": 2.799
+    },
+    {
+        "text": "center and add a full work to the",
+        "start": 357.759,
+        "duration": 3.201
+    },
+    {
+        "text": "outside and it'll collect some food that",
+        "start": 359.199,
+        "duration": 3.201
+    },
+    {
+        "text": "wasn't grabbed initially. But [music]",
+        "start": 360.96,
+        "duration": 2.959
+    },
+    {
+        "text": "any amount of thought into this, and",
+        "start": 362.4,
+        "duration": 3.28
+    },
+    {
+        "text": "you'll realize this is very easily",
+        "start": 363.919,
+        "duration": 3.441
+    },
+    {
+        "text": "exploited.",
+        "start": 365.68,
+        "duration": 3.28
+    },
+    {
+        "text": "Imagine building eight farms in the late",
+        "start": 367.36,
+        "duration": 3.119
+    },
+    {
+        "text": "game and then repeatedly building and",
+        "start": 368.96,
+        "duration": 3.12
+    },
+    {
+        "text": "deleting a full work between them to",
+        "start": 370.479,
+        "duration": 5.121
+    },
+    {
+        "text": "spend 1,280 wood to gather 4,400 food.",
+        "start": 372.08,
+        "duration": 5.2
+    },
+    {
+        "text": "If you calculate the implied rate of",
+        "start": 375.6,
+        "duration": 3.28
+    },
+    {
+        "text": "gathering here, your single villager",
+        "start": 377.28,
+        "duration": 3.039
+    },
+    {
+        "text": "building those farms and then full work",
+        "start": 378.88,
+        "duration": 3.039
+    },
+    {
+        "text": "over and over to burn through them after",
+        "start": 380.319,
+        "duration": 3.281
+    },
+    {
+        "text": "crop rotation would be gathering at",
+        "start": 381.919,
+        "duration": 4.081
+    },
+    {
+        "text": "about the speed of 21 farmers on his own",
+        "start": 383.6,
+        "duration": 4.164
+    },
+    {
+        "text": "just by repeating that process. Albeit",
+        "start": 386.0,
+        "duration": 3.44
+    },
+    {
+        "text": "[music] it's a bit tedious and wasteful",
+        "start": 387.764,
+        "duration": 3.676
+    },
+    {
+        "text": "of wood. Testing it out though, building",
+        "start": 389.44,
+        "duration": 3.68
+    },
+    {
+        "text": "a full work beside existing [music]",
+        "start": 391.44,
+        "duration": 3.199
+    },
+    {
+        "text": "farms, it turns out actually does",
+        "start": 393.12,
+        "duration": 4.16
+    },
+    {
+        "text": "nothing. The patch notes have since been",
+        "start": 394.639,
+        "duration": 4.481
+    },
+    {
+        "text": "updated though to clarify that that is",
+        "start": 397.28,
+        "duration": 3.12
+    },
+    {
+        "text": "not in [music] fact the change they",
+        "start": 399.12,
+        "duration": 3.12
+    },
+    {
+        "text": "made. And instead what they meant to say",
+        "start": 400.4,
+        "duration": 3.519
+    },
+    {
+        "text": "was that when you get farming upgrades,",
+        "start": 402.24,
+        "duration": 3.84
+    },
+    {
+        "text": "the full work automatically collects 10%",
+        "start": 403.919,
+        "duration": 5.201
+    },
+    {
+        "text": "of the new food added onto the farm.",
+        "start": 406.08,
+        "duration": 4.72
+    },
+    {
+        "text": "For example, here we have a farm beside",
+        "start": 409.12,
+        "duration": 3.359
+    },
+    {
+        "text": "an existing [music] full work. Say I",
+        "start": 410.8,
+        "duration": 3.44
+    },
+    {
+        "text": "built before horse collar. So I",
+        "start": 412.479,
+        "duration": 3.921
+    },
+    {
+        "text": "instantly received 17 1/2 food when it",
+        "start": 414.24,
+        "duration": 4.399
+    },
+    {
+        "text": "was done. Now if I get horse collar",
+        "start": 416.4,
+        "duration": 4.16
+    },
+    {
+        "text": "after the fact, in this example, it's at",
+        "start": 418.639,
+        "duration": 4.4
+    },
+    {
+        "text": "83% of its starting amount. So after",
+        "start": 420.56,
+        "duration": 4.88
+    },
+    {
+        "text": "squaring that, the farm receives plus 51",
+        "start": 423.039,
+        "duration": 4.481
+    },
+    {
+        "text": "food. The new change is simply that the",
+        "start": 425.44,
+        "duration": 4.159
+    },
+    {
+        "text": "full work will then instantly grab 10%",
+        "start": 427.52,
+        "duration": 4.239
+    },
+    {
+        "text": "of that. So, I get plus five food in the",
+        "start": 429.599,
+        "duration": 5.121
+    },
+    {
+        "text": "bank. The practical application of this",
+        "start": 431.759,
+        "duration": 4.72
+    },
+    {
+        "text": "is that there's now even more incentive",
+        "start": 434.72,
+        "duration": 3.599
+    },
+    {
+        "text": "for poles to get their farm upgrades and",
+        "start": 436.479,
+        "duration": 3.921
+    },
+    {
+        "text": "not put those off as not only do you get",
+        "start": 438.319,
+        "duration": 3.44
+    },
+    {
+        "text": "some wood value [music] out of extending",
+        "start": 440.4,
+        "duration": 3.199
+    },
+    {
+        "text": "those farms like everyone else as usual,",
+        "start": 441.759,
+        "duration": 4.321
+    },
+    {
+        "text": "but also an instant dividend of food,",
+        "start": 443.599,
+        "duration": 4.081
+    },
+    {
+        "text": "which if you have a lot of farms could",
+        "start": 446.08,
+        "duration": 3.679
+    },
+    {
+        "text": "add up to a considerable amount. The",
+        "start": 447.68,
+        "duration": 3.519
+    },
+    {
+        "text": "example I gave was [music] five food",
+        "start": 449.759,
+        "duration": 3.28
+    },
+    {
+        "text": "from just one farm with horse collar.",
+        "start": 451.199,
+        "duration": 3.84
+    },
+    {
+        "text": "whereas crop rotation with 40 plus",
+        "start": 453.039,
+        "duration": 4.081
+    },
+    {
+        "text": "farmers could be essentially free by",
+        "start": 455.039,
+        "duration": 3.841
+    },
+    {
+        "text": "instantly refining more resources than",
+        "start": 457.12,
+        "duration": 3.919
+    },
+    {
+        "text": "it costs or at least refining a good",
+        "start": 458.88,
+        "duration": 4.0
+    },
+    {
+        "text": "chunk. The point is get your farm",
+        "start": 461.039,
+        "duration": 3.841
+    },
+    {
+        "text": "upgrades when you can and that's doubly",
+        "start": 462.88,
+        "duration": 4.159
+    },
+    {
+        "text": "true for poles.",
+        "start": 464.88,
+        "duration": 3.92
+    },
+    {
+        "text": "And finally, the third topic we'll touch",
+        "start": 467.039,
+        "duration": 3.681
+    },
+    {
+        "text": "on is another new patch change, [music]",
+        "start": 468.8,
+        "duration": 4.799
+    },
+    {
+        "text": "reducing pasture work rate by 4%. Just",
+        "start": 470.72,
+        "duration": 4.479
+    },
+    {
+        "text": "to briefly recap the journey of that",
+        "start": 473.599,
+        "duration": 3.121
+    },
+    {
+        "text": "building, if we compare it to farming",
+        "start": 475.199,
+        "duration": 3.361
+    },
+    {
+        "text": "rates of either inner ideal farms",
+        "start": 476.72,
+        "duration": 3.84
+    },
+    {
+        "text": "immediately touching a drop off point or",
+        "start": 478.56,
+        "duration": 3.84
+    },
+    {
+        "text": "second layer doubled up farms which",
+        "start": 480.56,
+        "duration": 3.359
+    },
+    {
+        "text": "inherently have a lot more walking time",
+        "start": 482.4,
+        "duration": 3.44
+    },
+    {
+        "text": "and slower collection rate, initially",
+        "start": 483.919,
+        "duration": 4.801
+    },
+    {
+        "text": "pastures were 14 to 37% more efficient",
+        "start": 485.84,
+        "duration": 5.44
+    },
+    {
+        "text": "at release with no upgrades. The ranges",
+        "start": 488.72,
+        "duration": 3.84
+    },
+    {
+        "text": "of green numbers shown are just",
+        "start": 491.28,
+        "duration": 3.359
+    },
+    {
+        "text": "reflecting they were 14% better than",
+        "start": 492.56,
+        "duration": 3.919
+    },
+    {
+        "text": "perfectly placed farms and a whopping",
+        "start": 494.639,
+        "duration": 4.56
+    },
+    {
+        "text": "37% better than those second layer farms",
+        "start": 496.479,
+        "duration": 4.4
+    },
+    {
+        "text": "as pastures are their own drop off",
+        "start": 499.199,
+        "duration": 3.601
+    },
+    {
+        "text": "points. So, there's no such thing as a",
+        "start": 500.879,
+        "duration": 3.281
+    },
+    {
+        "text": "poorly placed pasture from the",
+        "start": 502.8,
+        "duration": 3.76
+    },
+    {
+        "text": "efficiency point of view. Last June,",
+        "start": 504.16,
+        "duration": 4.319
+    },
+    {
+        "text": "they nerfed them with the stated goal of",
+        "start": 506.56,
+        "duration": 3.759
+    },
+    {
+        "text": "making pastures just 7% better than",
+        "start": 508.479,
+        "duration": 3.44
+    },
+    {
+        "text": "perfect farms. And you can see my",
+        "start": 510.319,
+        "duration": 4.241
+    },
+    {
+        "text": "updated numbers from testing there.",
+        "start": 511.919,
+        "duration": 4.641
+    },
+    {
+        "text": "After the latest patch, I simply redid",
+        "start": 514.56,
+        "duration": 3.76
+    },
+    {
+        "text": "the exact same test, still accounting",
+        "start": 516.56,
+        "duration": 3.839
+    },
+    {
+        "text": "for reed time and [music] farm distance.",
+        "start": 518.32,
+        "duration": 3.76
+    },
+    {
+        "text": "And you can see pastures have dropped,",
+        "start": 520.399,
+        "duration": 3.361
+    },
+    {
+        "text": "though are still consistently better",
+        "start": 522.08,
+        "duration": 3.52
+    },
+    {
+        "text": "than perfect farms, especially in the",
+        "start": 523.76,
+        "duration": 4.48
+    },
+    {
+        "text": "early game. Pasturers remain incredibly",
+        "start": 525.6,
+        "duration": 4.32
+    },
+    {
+        "text": "good. And I guess the positive is at",
+        "start": 528.24,
+        "duration": 3.2
+    },
+    {
+        "text": "least the gather rate is going down",
+        "start": 529.92,
+        "duration": 4.56
+    },
+    {
+        "text": "slowly over time and not up.",
+        "start": 531.44,
+        "duration": 4.8
+    },
+    {
+        "text": "So that's a look at the three big pieces",
+        "start": 534.48,
+        "duration": 4.0
+    },
+    {
+        "text": "of news in the A2 farming world. When",
+        "start": 536.24,
+        "duration": 3.486
+    },
+    {
+        "text": "you go digging into farming mechanics,",
+        "start": 538.48,
+        "duration": 2.56
+    },
+    {
+        "text": "[music] you never know what's going to",
+        "start": 539.726,
+        "duration": 3.154
+    },
+    {
+        "text": "turn up. And obviously the biggest",
+        "start": 541.04,
+        "duration": 3.919
+    },
+    {
+        "text": "change is the buff to the farm upgrades.",
+        "start": 542.88,
+        "duration": 3.12
+    },
+    {
+        "text": "Though [music] I think it was worth",
+        "start": 544.959,
+        "duration": 2.721
+    },
+    {
+        "text": "clarifying the poles change and the",
+        "start": 546.0,
+        "duration": 4.08
+    },
+    {
+        "text": "updated pastures. That'll do it for this",
+        "start": 547.68,
+        "duration": 3.76
+    },
+    {
+        "text": "one [music] though. Thanks for watching",
+        "start": 550.08,
+        "duration": 5.56
+    },
+    {
+        "text": "guys and I'll see you next time.",
+        "start": 551.44,
+        "duration": 4.2
+    }
+]
