@@ -11,6 +11,6 @@
 
 
 
-def extract_narratives_from_claims_with_no_narratives():
-    print("Extracting narratives from claims with no narratives...")
+def extract_narratives_from_transcripts_with_no_narratives():
+    print("Extracting narratives from transcripts with no narratives...")
  
