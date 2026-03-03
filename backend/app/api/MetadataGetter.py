@@ -1,33 +1,13 @@
 from googleapiclient.discovery import build
-import unicodedata
-import re
 
-DASH_MAP = str.maketrans({
-    '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2013': '-', '\u2014': '-', '\u2015': '-',
-    '\u2212': '-', '\uFE58': '-', '\uFE63': '-', '\uFF0D': '-'
-})
 
-VALID_ID_CHARS = re.compile(r'[^A-Za-z0-9_-]')
+
 class MetadataGetter:
     
-
     
     def __init__(self, api_key):
         self.youtube = build('youtube', 'v3', developerKey=api_key)
-    
-    def _sanitize_channel_id(self, channel_id: str) -> str:
-        """Normalize various characters to standard ASCII"""
         
-        try:
-            channel_id = channel_id.encode('windows-1252').decode('utf-8')
-        except UnicodeError: 
-            pass
-        
-        channel_id = unicodedata.normalize('NFKC', channel_id)
-        
-        channel_id = channel_id.translate(DASH_MAP)
-        
-        return VALID_ID_CHARS.sub('', channel_id)
     
     def get_video_metadata(self, video_id : str):
         video_id = str(video_id)
@@ -56,19 +36,54 @@ class MetadataGetter:
         }
         
         return metadata
+    
+
+    def get_video_comments(self, video_id : str, max_comments : int = 100):
+        video_id = str(video_id)
+        comments = []
+        next_page_token = None
         
+        try:
+            while (len(comments) < max_comments):
+                # Request Comments with max batch size
+                request = self.youtube.commentThreads().list(
+                    part="snippet",
+                    videoId=video_id,
+                    maxResults=min(100, max_comments - len(comments)),
+                    pageToken=next_page_token,
+                    textFormat="plainText"
+                )
+                response = request.execute()
+                
+                for item in response.get("items", []):
+                    snippet = item['snippet']['topLevelComment']['snippet']
+                    comments.append({
+                        "author": snippet['authorDisplayName'],
+                        "text": snippet['textDisplay'],
+                        "like_count": snippet.get('likeCount', 0),
+                        "published_at": snippet['publishedAt']
+                    })
+                    
+                next_page_token = response.get('nextPageToken')
+                if not next_page_token:
+                    break
+            
+            return comments
+            
+        except Exception as e:
+            print(f"Could not fetch comments for {video_id}: {e}") # not exactly sure where we are logging errors yet
+            return []
+    
         
     def get_channel_info(self, channel_id : str):
         
-        channel_id = self._sanitize_channel_id(channel_id)
-        
+        # request channel details
+        # 'snippet' contains name/desc/date, 'statistics' contains sub count
         request = self.youtube.channels().list(
             part="snippet,statistics",
             id=channel_id
         )
         response = request.execute()
-
-        print(f"Channel ID: {channel_id}, API Response: {response}")
         
         if not response['items']:
             return "Channel not found."
@@ -83,6 +98,7 @@ class MetadataGetter:
             "channel_id": item['id'],
             "name": snippet['title'],
             "description": snippet['description'],
+            "profile_picture": snippet.get('thumbnails', {}).get('high', {}).get('url') or snippet.get('thumbnails', {}).get('default', {}).get('url'),
             "subscriber_count": int(stats.get("subscriberCount", 0)),
             "created_at": snippet['publishedAt'] # ISO 8601 string
         }
@@ -93,8 +109,6 @@ class MetadataGetter:
     def get_channel_info_batch(self, channel_ids : list):
         # helps limit api calls
         
-        # Sanitize all channel IDs
-        channel_ids = [self._sanitize_channel_id(cid) for cid in channel_ids]
         ids_string = ','.join(channel_ids)
         
         # request 50 channels at once
@@ -115,6 +129,7 @@ class MetadataGetter:
                 "channel_id": item['id'],
                 "name": snippet['title'],
                 "description": snippet['description'],
+                "profile_picture": snippet.get('thumbnails', {}).get('high', {}).get('url') or snippet.get('thumbnails', {}).get('default', {}).get('url'),
                 "subscriber_count": int(stats.get("subscriberCount", 0)),
                 "created_at": snippet['publishedAt'] # ISO 8601 string
             }
@@ -124,7 +139,6 @@ class MetadataGetter:
         
     def get_n_recent_videos_from(self, channel_id : str, n : int):
         
-        channel_id = self._sanitize_channel_id(channel_id)
         channel_request = self.youtube.channels().list(
             part="contentDetails",
             id=channel_id
@@ -184,7 +198,6 @@ class MetadataGetter:
         
     def get_n_recent_video_ids(self, channel_id : str, n : int):
         
-        channel_id = self._sanitize_channel_id(channel_id)
         channel_request = self.youtube.channels().list(
             part="contentDetails",
             id=channel_id
