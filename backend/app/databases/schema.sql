@@ -2,7 +2,6 @@ CREATE TABLE IF NOT EXISTS channels (
     channel_id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT,
-	profile_picture_url TEXT,
     subscriber_count INTEGER DEFAULT 0,
     created_at TEXT
 );
@@ -24,7 +23,8 @@ CREATE TABLE IF NOT EXISTS transcripts (
     video_id TEXT NOT NULL,
     text_chunk TEXT,
     chunk_index INTEGER DEFAULT 0,
-    are_claimes_extracted BOOLEAN,
+    are_claims_extracted BOOLEAN DEFAULT 0,
+    are_narratives_extracted BOOLEAN DEFAULT 0,
     FOREIGN KEY (video_id) REFERENCES videos(video_id)
 );
 
@@ -42,7 +42,6 @@ CREATE TABLE IF NOT EXISTS narratives (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     narrative_label TEXT NOT NULL,
     description TEXT,
-    claims_involved INTEGER DEFAULT 0,
     created_at TEXT DEFAULT (datetime('now'))
 );
 
