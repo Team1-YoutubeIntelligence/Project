@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS transcripts (
     video_id TEXT NOT NULL,
     text_chunk TEXT,
     chunk_index INTEGER DEFAULT 0,
-    are_claimes_extracted BOOLEAN,
+    are_claims_extracted BOOLEAN DEFAULT 0,
+    are_narratives_extracted BOOLEAN DEFAULT 0,
     FOREIGN KEY (video_id) REFERENCES videos(video_id)
 );
 
