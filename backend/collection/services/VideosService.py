@@ -53,13 +53,11 @@ class VideosService:
         metadata_getter = MetadataGetter(YOUTUBE_API)
         transcript_getter = TranscriptGetter()
 
-        # Get all channels from DB
         cursor.execute("SELECT channel_id FROM channels")
         channel_ids = [row[0] for row in cursor.fetchall()]
 
         for channel_id in channel_ids:
             try:
-                # Correct method from MetadataGetter
                 videos = metadata_getter.get_n_recent_videos_from(channel_id, limit)
             except Exception as e:
                 print(f"Failed to fetch videos for channel {channel_id}: {e}")
@@ -67,8 +65,6 @@ class VideosService:
 
             for video in videos:
                 video_id = video["video_id"]
-
-                # Inject missing channel field
                 video["channel"] = channel_id
 
                 if VideosService.video_exists(cursor, video_id):
@@ -81,12 +77,11 @@ class VideosService:
                     VideosService.insert_transcript_chunks(cursor, video_id, transcript_chunks)
                 except Exception as e:
                     print(f"Transcript failed for {video_id}: {e}")
-                    pass
+                    continue
 
         conn.commit()
         conn.close()
 
 
-# REQUIRED BY Collection.py — module-level wrapper
 def fetch_new_videos(limit):
     return VideosService.fetch_new_videos(limit)
