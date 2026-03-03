@@ -49,7 +49,7 @@ class MetadataGetter:
                 request = self.youtube.commentThreads().list(
                     part="snippet",
                     videoId=video_id,
-                    maxResults=min(100, max_results - len(comments)),
+                    maxResults=min(100, max_comments - len(comments)),
                     pageToken=next_page_token,
                     textFormat="plainText"
                 )
