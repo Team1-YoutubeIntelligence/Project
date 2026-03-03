@@ -98,6 +98,7 @@ class MetadataGetter:
             "channel_id": item['id'],
             "name": snippet['title'],
             "description": snippet['description'],
+            "profile_picture": snippet.get('thumbnails', {}).get('high', {}).get('url') or snippet.get('thumbnails', {}).get('default', {}).get('url'),
             "subscriber_count": int(stats.get("subscriberCount", 0)),
             "created_at": snippet['publishedAt'] # ISO 8601 string
         }
@@ -128,6 +129,7 @@ class MetadataGetter:
                 "channel_id": item['id'],
                 "name": snippet['title'],
                 "description": snippet['description'],
+                "profile_picture": snippet.get('thumbnails', {}).get('high', {}).get('url') or snippet.get('thumbnails', {}).get('default', {}).get('url'),
                 "subscriber_count": int(stats.get("subscriberCount", 0)),
                 "created_at": snippet['publishedAt'] # ISO 8601 string
             }
