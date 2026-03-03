@@ -42,7 +42,7 @@ def insert_channel_into_database(channel_info:dict):
     cur.execute(
         """
         INSERT INTO channels (channel_id, name, description, profile_picture_url, subscriber_count, created_at)
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
         (
             channel_info['channel_id'], 
