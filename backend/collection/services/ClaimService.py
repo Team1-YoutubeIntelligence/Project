@@ -14,6 +14,7 @@ CLAIM_EXTRACTION_PROMPT = """
 You are a brand safety analyst. From the transcript, extract subjective statements that are risky, controversial, or strong opinions about products, brands, or people.
 
 - EXTRACT: Strong opinions (e.g., "I hate this brand"), controversial statements (e.g., "This company is problematic"), and subjective assessments (e.g., "This product has great specs").
+you MUST include the brand/product being mentioned in the claim based on the context if possible.
 - IGNORE: Greetings, conversational filler, objective facts, questions, and sponsored disclosures.
 
 Return ONLY a valid JSON array of strings.
@@ -72,11 +73,16 @@ class ClaimService:
             if not transcript_text:
                 continue
 
+            #time repsonse time
+            start_time = time.time()
             try:
                 claims = ClaimService.extract_claims_with_llm(transcript_text)
             except Exception as e:
                 print(f"Failed to extract claims for transcript {transcript_id}: {e}")
                 continue
+            end_time = time.time()
+            print(f"Claim extraction for transcript {transcript_id} took {end_time - start_time:.2f} seconds and found {len(claims)} claims.")
+        
 
             for claim_text in claims:
                 ClaimService.insert_claim(cursor, video_id, claim_text)
@@ -87,7 +93,6 @@ class ClaimService:
                 WHERE id = ?
             """, (transcript_id,))
 
-            print(f"Extracted {len(claims)} claims from transcript {transcript_id} (video {video_id})")
             conn.commit()
             time.sleep(2) #rate limit at 30 requests per minute
 
