@@ -12,7 +12,7 @@ class MetadataGetter:
     def get_video_metadata(self, video_id : str):
         video_id = str(video_id)
         
-        # Request video details
+        # Request videzo details
         # 'part' determines what data you get (snippet = title/desc, statistics = views/likes)
         request = self.youtube.videos().list(
             part="snippet,contentDetails,statistics",

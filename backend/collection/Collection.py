@@ -7,6 +7,8 @@ from .services import VideosService
 from .services import ClaimService
 from .services import NarrativeService
 
+
+
 class Collection:
 
 
@@ -23,9 +25,7 @@ class Collection:
         print("Data update complete.")
         
     
-        
-if __name__ == "__main__":
-    Collection.update_data(1)
+Collection.update_data(1)
 
 
 
