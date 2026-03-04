@@ -5,7 +5,7 @@ from time import perf_counter
 
 class Embedder:
 
-    def __init__(self, model_name:str="all-MiniLM-L6-v2"):
+    def __init__(self, model_name:str="all-MiniLM-L6-v2") -> None:
         self.model = SentenceTransformer(model_name)
         self.device = "cpu"
         self.embeddings_completed = 0
@@ -13,7 +13,7 @@ class Embedder:
         print(sentence_transformers.__version__)
 
 
-    def batch_embed(self, texts:list, batch_size:int=32):
+    def batch_embed(self, texts:list, batch_size:int=32) -> list:
         embeddings = []
 
         start_time = perf_counter()
@@ -34,12 +34,12 @@ class Embedder:
         return embeddings
 
     #for debug
-    def print_stats(self):
+    def print_stats(self) -> None:
         print(f"Total embeddings completed: {self.embeddings_completed}") 
         print(f"Average embedding time per batch: {self.average_embedding_time:.2f} seconds")
 
     #for testint
-    def embed_and_print(self, texts:list, batch_size:int=32):
+    def embed_and_print(self, texts:list, batch_size:int=32) -> None:
         embeddings = self.batch_embed(texts, batch_size)
         print(f"Generated {len(embeddings)} embeddings.")
         for i, embedding in enumerate(embeddings):
