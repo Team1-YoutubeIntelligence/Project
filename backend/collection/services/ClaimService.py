@@ -2,7 +2,7 @@ import sqlite3
 import os
 import json
 import time
-from app.API.gemini_interface import GeminiInterface
+from app.api.gemini_interface import GeminiInterface
 from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'backend', '.env'))

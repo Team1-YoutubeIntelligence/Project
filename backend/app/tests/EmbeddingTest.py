@@ -1,4 +1,4 @@
-from app.API.Embeddings import Embedder
+from app.api.Embeddings import Embedder
 
 
 def test_embedder():
