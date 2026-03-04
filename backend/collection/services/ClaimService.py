@@ -5,8 +5,8 @@ import time
 from app.api.gemini_interface import GeminiInterface
 from dotenv import load_dotenv
 
-load_dotenv(os.path.join(os.path.dirname(file), '..', '..', '..', 'backend', '.env'))
-load_dotenv(os.path.join(os.path.dirname(file), '..', '..', '.env'))
+load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'backend', '.env'))
+load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '.env'))
 
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
