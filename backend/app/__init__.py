@@ -1,5 +1,5 @@
-from .api.Embeddings import Embedder
-from .helpers.ChannelAutoComplete import populate_cache
+from app.API.Embeddings import Embedder
+from app.helpers.ChannelAutoComplete import populate_cache
 
 #Here we intilize singleton objects
 embedder = Embedder()
