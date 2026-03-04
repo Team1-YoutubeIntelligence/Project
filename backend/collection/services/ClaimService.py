@@ -1,6 +1,7 @@
 import sqlite3
 import os
 import json
+import time
 from app.API.gemini_interface import GeminiInterface
 from dotenv import load_dotenv
 
@@ -86,6 +87,8 @@ class ClaimService:
                 WHERE id = ?
             """, (transcript_id,))
 
+            print(f"Extracted {len(claims)} claims from transcript {transcript_id} (video {video_id})")
             conn.commit()
+            time.sleep(2) #rate limit at 30 requests per minute
 
         conn.close()
