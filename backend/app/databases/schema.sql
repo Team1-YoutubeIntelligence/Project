@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS videos (
 CREATE TABLE IF NOT EXISTS transcripts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     video_id TEXT NOT NULL,
+    transcript_text TEXT NOT NULL,
     text_chunk TEXT,
     chunk_index INTEGER DEFAULT 0,
     are_claims_extracted BOOLEAN DEFAULT 0,
@@ -34,7 +35,7 @@ CREATE TABLE IF NOT EXISTS claims (
     claim_text TEXT NOT NULL,
     sentiment REAL DEFAULT 0.0,
     toxicity REAL DEFAULT 0.0,
-    created_at TEXT DEFAULT (datetime('now')),
+    timestamp TEXT DEFAULT (datetime('now')),
     FOREIGN KEY (video_id) REFERENCES videos(video_id)
 );
 
