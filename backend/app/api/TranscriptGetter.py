@@ -11,8 +11,8 @@ class TranscriptGetter:
         pass
         
         
-    def get_transcript(self, video_id: str) -> list[dict] | None:
-        video_id : str = str(video_id)
+    def get_transcript(self, video_id: str):
+        video_id = str(video_id)
         
         ytt_api = YouTubeTranscriptApi()
         
@@ -36,20 +36,20 @@ class TranscriptGetter:
             print(f"An exception occured:  {type(error).__name__}", file=sys.stderr)
             
             
-    def get_transcripts(self, video_ids : list[str]) -> list[list[dict]] | None:
+    def get_transcripts(self, video_ids : list):
         
-        transcripts : list = []
+        transcripts = []
         
         for id in video_ids:
             transcripts.append(self.get_transcript(id))
             
         return transcripts    
             
-    def get_transcript_from_URL(self, url : str) -> list[dict] | None:
+    def get_transcript_from_URL(self, url):
         # Credit for the regex: https://stackoverflow.com/questions/2936467/parse-youtube-video-id-using-preg-match/6382259#6382259
         # (?:youtube(?:-nocookie)?\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\.be/)([^"&?/\s]{11})        
         video_id = re.findall(r'(?:youtube(?:-nocookie)?\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?|shorts)/|.*[?&]v=)|youtu\.be/)([^\"&?/\s]{11})', url)[0]
-        return self.get_transcript(video_id)
+        self.getTranscript(video_id)
         
     def get_transcript_text_only(self, video_id: str) -> str:
         video_id = str(video_id)
@@ -67,4 +67,4 @@ class TranscriptGetter:
             return transcript_text
         except Exception as error:
             print(f"An exception occurred for video ID {video_id} while fetching transcript text: {type(error).__name__} - {error}", file=sys.stderr)
-            return ""
+            return "" ""
