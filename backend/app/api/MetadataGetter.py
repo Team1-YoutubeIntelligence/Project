@@ -36,7 +36,44 @@ class MetadataGetter:
         }
         
         return metadata
+    
+
+    def get_video_comments(self, video_id : str, max_comments : int = 100):
+        video_id = str(video_id)
+        comments = []
+        next_page_token = None
         
+        try:
+            while (len(comments) < max_comments):
+                # Request Comments with max batch size
+                request = self.youtube.commentThreads().list(
+                    part="snippet",
+                    videoId=video_id,
+                    maxResults=min(100, max_comments - len(comments)),
+                    pageToken=next_page_token,
+                    textFormat="plainText"
+                )
+                response = request.execute()
+                
+                for item in response.get("items", []):
+                    snippet = item['snippet']['topLevelComment']['snippet']
+                    comments.append({
+                        "author": snippet['authorDisplayName'],
+                        "text": snippet['textDisplay'],
+                        "like_count": snippet.get('likeCount', 0),
+                        "published_at": snippet['publishedAt']
+                    })
+                    
+                next_page_token = response.get('nextPageToken')
+                if not next_page_token:
+                    break
+            
+            return comments
+            
+        except Exception as e:
+            print(f"Could not fetch comments for {video_id}: {e}") # not exactly sure where we are logging errors yet
+            return []
+    
         
     def get_channel_info(self, channel_id : str):
         
@@ -61,6 +98,7 @@ class MetadataGetter:
             "channel_id": item['id'],
             "name": snippet['title'],
             "description": snippet['description'],
+            "profile_picture": snippet.get('thumbnails', {}).get('high', {}).get('url') or snippet.get('thumbnails', {}).get('default', {}).get('url'),
             "subscriber_count": int(stats.get("subscriberCount", 0)),
             "created_at": snippet['publishedAt'] # ISO 8601 string
         }
@@ -91,6 +129,7 @@ class MetadataGetter:
                 "channel_id": item['id'],
                 "name": snippet['title'],
                 "description": snippet['description'],
+                "profile_picture": snippet.get('thumbnails', {}).get('high', {}).get('url') or snippet.get('thumbnails', {}).get('default', {}).get('url'),
                 "subscriber_count": int(stats.get("subscriberCount", 0)),
                 "created_at": snippet['publishedAt'] # ISO 8601 string
             }

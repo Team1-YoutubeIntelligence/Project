@@ -24,8 +24,10 @@ class TranscriptGetter:
             pretty_print_json = json.dumps(raw_transcript, indent=4)
             
             # save to log file
+            """
             with open (video_id + ".transcript", "w") as f:
                 f.write(pretty_print_json)
+            """
             
             
             return raw_transcript

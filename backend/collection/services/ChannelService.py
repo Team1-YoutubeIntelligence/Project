@@ -41,13 +41,14 @@ def insert_channel_into_database(channel_info:dict):
     
     cur.execute(
         """
-        INSERT INTO channels (channel_id, name, description, subscriber_count, created_at)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO channels (channel_id, name, description, profile_picture_url, subscriber_count, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
         (
             channel_info['channel_id'], 
             channel_info['name'], 
             channel_info['description'], 
+            channel_info['profile_picture'],
             channel_info['subscriber_count'], 
             channel_info['created_at']))
     
