@@ -6,6 +6,7 @@ import sqlite3
 import logging
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from helpers.ChannelAutoComplete import get_nearest_match
 
 logger = logging.getLogger(__name__)
 
@@ -319,6 +320,14 @@ def create_app() -> Flask:
             if not channel_row:
                 cur.execute("SELECT * FROM channels WHERE name LIKE ?", (f"%{channel_identifier}%",))
                 channel_row = cur.fetchone()
+
+            # If no match, try to find the closest match using embeddings
+            if not channel_row:
+                logger.info(f"No direct match for '{channel_identifier}', finding nearest match...")
+                nearest_match_name = get_nearest_match(channel_identifier)
+                if nearest_match_name:
+                    cur.execute("SELECT * FROM channels WHERE name = ?", (nearest_match_name,))
+                    channel_row = cur.fetchone()
 
             # --- Not in DB: live-fetch from YouTube ---
             if not channel_row:
