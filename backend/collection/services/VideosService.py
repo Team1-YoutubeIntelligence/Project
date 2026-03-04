@@ -1,16 +1,16 @@
 import sqlite3
 import os
-from Config import YOUTUBE_API
-from app.API.MetadataGetter import MetadataGetter
-from app.API.TranscriptGetter import TranscriptGetter
+from backend.Config import YOUTUBE_API
+from backend.app.API.MetadataGetter import MetadataGetter
+from backend.app.API.TranscriptGetter import TranscriptGetter
 
-DB_PATH = os.getenv("DB_PATH", "app/databases/yip.db")
+DB_PATH = os.getenv("DB_PATH", "backend/app/databases/yip.db")
 
 
 class VideosService:
 
     @staticmethod
-    def video_exists(cursor, video_id):
+    def video_exists(cursor:sqlite3.Cursor, video_id: str) -> bool:
         cursor.execute("SELECT 1 FROM videos WHERE video_id = ?", (video_id,))
         return cursor.fetchone() is not None
 
@@ -20,22 +20,27 @@ class VideosService:
             INSERT INTO videos (
                 video_id,
                 title,
-                channel,
+                channel_id,
                 published_at,
-                duration,
                 view_count,
                 comment_count
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?)
         """, (
             video["video_id"],
             video["title"],
-            video["channel"],
+            video["channel_id"],
             video["published_at"],
-            video["duration"],
             video["view_count"],
             video["comment_count"]
         ))
+
+    @staticmethod
+    def insert_transcript(cursor:sqlite3.Cursor, video_id: str, transcript_text: str) -> None:
+        cursor.execute("""
+            INSERT INTO transcripts (video_id, transcript_text)
+            VALUES (?, ?)
+        """, (video_id, transcript_text)) 
 
     @staticmethod
     def insert_transcript_chunks(cursor, video_id, transcript_chunks):
@@ -65,19 +70,20 @@ class VideosService:
 
             for video in videos:
                 video_id = video["video_id"]
-                video["channel"] = channel_id
+                video["channel_id"] = channel_id
 
                 if VideosService.video_exists(cursor, video_id):
                     continue
 
                 VideosService.insert_video_metadata(cursor, video)
+                transcript_text = transcript_getter.get_transcript_text_only(video_id)
+                VideosService.insert_transcript(cursor, video_id, transcript_text)
 
-                try:
-                    transcript_chunks = transcript_getter.get_transcript(video_id)
-                    VideosService.insert_transcript_chunks(cursor, video_id, transcript_chunks)
-                except Exception as e:
-                    print(f"Transcript failed for {video_id}: {e}")
-                    continue
+                #try:
+                    #VideosService.insert_transcript_chunks(cursor, video_id, transcript_chunks)
+                #except Exception as e:
+                #    print(f"Transcript failed for {video_id}: {e}")
+                #    continue
 
         conn.commit()
         conn.close()

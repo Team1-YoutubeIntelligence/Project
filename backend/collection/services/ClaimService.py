@@ -2,8 +2,8 @@ import sqlite3
 import os
 import re
 
-DB_PATH = os.getenv("DB_PATH", "app/databases/yip.db")
 
+PATH_TO_DATABASE = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
 class ClaimService:
 
@@ -17,20 +17,19 @@ class ClaimService:
     @staticmethod
     def insert_claim(cursor, video_id, transcript_id, claim_text, timestamp=None):
         cursor.execute("""
-            INSERT OR IGNORE INTO claims (video_id, transcript_id, claim_text, timestamp)
-            VALUES (?, ?, ?, ?)
-        """, (video_id, transcript_id, claim_text, timestamp))
+            INSERT OR IGNORE INTO claims (video_id, id, claim_text)
+            VALUES (?, ?, ?)
+        """, (video_id, transcript_id, claim_text))
 
     @staticmethod
     def extract_claims_from_transcripts_with_no_claims():
-        conn = sqlite3.connect(DB_PATH)
+        conn = sqlite3.connect(PATH_TO_DATABASE)
         cursor = conn.cursor()
 
         cursor.execute("""
-            SELECT t.id, t.video_id, t.transcript_text
-            FROM transcripts t
-            LEFT JOIN claims c ON c.transcript_id = t.id
-            WHERE c.id IS NULL
+            SELECT id, video_id, transcript_text
+            FROM transcripts 
+            WHERE are_claims_extracted = 0
         """)
 
         transcripts = cursor.fetchall()
@@ -53,6 +52,12 @@ class ClaimService:
                     claim_text,
                     timestamp=None
                 )
+
+            cursor.execute("""
+                UPDATE transcripts
+                SET are_claims_extracted = 1
+                WHERE id = ?
+            """, (transcript_id,))
 
         conn.commit()
         conn.close()

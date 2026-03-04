@@ -23,6 +23,7 @@ class TranscriptGetter:
             
             pretty_print_json = json.dumps(raw_transcript, indent=4)
             
+            print(pretty_print_json)
             # save to log file
             """
             with open (video_id + ".transcript", "w") as f:
@@ -49,4 +50,21 @@ class TranscriptGetter:
         # (?:youtube(?:-nocookie)?\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\.be/)([^"&?/\s]{11})        
         video_id = re.findall(r'(?:youtube(?:-nocookie)?\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?|shorts)/|.*[?&]v=)|youtu\.be/)([^\"&?/\s]{11})', url)[0]
         self.getTranscript(video_id)
+        
+    def get_transcript_text_only(self, video_id: str) -> str:
+        video_id = str(video_id)
+        
+        try:
+            fetched_transcript = YouTubeTranscriptApi().fetch(video_id)
             
+            
+            #print(fetched_transcript)
+            
+            transcript_text = " ".join([chunk.text for chunk in fetched_transcript.snippets])
+            
+            print(f"Transcript length: {len(transcript_text)} characters")
+            
+            return transcript_text
+        except Exception as error:
+            print(f"An exception occurred for video ID {video_id} while fetching transcript text: {type(error).__name__} - {error}", file=sys.stderr)
+            return "" ""
