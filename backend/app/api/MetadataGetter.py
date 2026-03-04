@@ -5,14 +5,14 @@ from googleapiclient.discovery import build
 class MetadataGetter:
     
     
-    def __init__(self, api_key):
+    def __init__(self, api_key : str) -> None:
         self.youtube = build('youtube', 'v3', developerKey=api_key)
         
     
-    def get_video_metadata(self, video_id : str):
+    def get_video_metadata(self, video_id : str) -> dict:
         video_id = str(video_id)
         
-        # Request video details
+        # Request videzo details
         # 'part' determines what data you get (snippet = title/desc, statistics = views/likes)
         request = self.youtube.videos().list(
             part="snippet,contentDetails,statistics",
@@ -38,7 +38,7 @@ class MetadataGetter:
         return metadata
     
 
-    def get_video_comments(self, video_id : str, max_comments : int = 100):
+    def get_video_comments(self, video_id : str, max_comments : int = 100) -> list[dict] | list:
         video_id = str(video_id)
         comments = []
         next_page_token = None
@@ -75,7 +75,7 @@ class MetadataGetter:
             return []
     
         
-    def get_channel_info(self, channel_id : str):
+    def get_channel_info(self, channel_id : str) -> dict:
         
         # request channel details
         # 'snippet' contains name/desc/date, 'statistics' contains sub count
@@ -106,7 +106,7 @@ class MetadataGetter:
         return metadata
         
         
-    def get_channel_info_batch(self, channel_ids : list):
+    def get_channel_info_batch(self, channel_ids : list) -> dict:
         # helps limit api calls
         
         ids_string = ','.join(channel_ids)
@@ -137,7 +137,7 @@ class MetadataGetter:
         
         return results
         
-    def get_n_recent_videos_from(self, channel_id : str, n : int):
+    def get_n_recent_videos_from(self, channel_id : str, n : int) -> list[dict]:
         
         channel_request = self.youtube.channels().list(
             part="contentDetails",
@@ -196,7 +196,7 @@ class MetadataGetter:
                 
         return videos[:n]
         
-    def get_n_recent_video_ids(self, channel_id : str, n : int):
+    def get_n_recent_video_ids(self, channel_id : str, n : int) -> list[str]:
         
         channel_request = self.youtube.channels().list(
             part="contentDetails",
@@ -232,7 +232,7 @@ class MetadataGetter:
         return video_ids[:n] 
         
         
-    def get_channel_id(self, identifier: str):
+    def get_channel_id(self, identifier: str) -> str:
         
         #Converts a handle (e.g., '@google') or username to a Channel ID.
         
