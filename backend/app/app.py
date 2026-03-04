@@ -6,7 +6,7 @@ import sqlite3
 import logging
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-from helpers.ChannelAutoComplete import get_nearest_match
+from app.helpers.ChannelAutoComplete import get_nearest_match
 
 logger = logging.getLogger(__name__)
 
