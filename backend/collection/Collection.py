@@ -27,9 +27,7 @@ class Collection:
         print("Data update complete.")
         
     
-        
-if __name__ == "__main__":
-    Collection.update_data(1)
+Collection.update_data(1)
 
 
 
