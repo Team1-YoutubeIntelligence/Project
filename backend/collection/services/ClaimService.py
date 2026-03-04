@@ -26,8 +26,8 @@ class ClaimService:
         if not transcript_text or not transcript_text.strip():
             return []
         try:
-            gemini = GeminiInterface(model_name="gemini-2.5-flash-lite")
-            raw = gemini.send_prompt(CLAIM_EXTRACTION_PROMPT, transcript=transcript_text[:4000])
+            gemini = GeminiInterface(model_name="gemini-2.5-flash")
+            raw = gemini.send_prompt(CLAIM_EXTRACTION_PROMPT, transcript=transcript_text[:1000], max_tokens=4096)
 
             if raw.startswith("```"):
                 raw = raw.split("```")[1]
