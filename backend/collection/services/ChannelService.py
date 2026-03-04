@@ -9,7 +9,7 @@ import sqlite3
 PATH_TO_CREATOR_TEST_LIST = os.path.join(os.path.dirname(__file__), '..', 'creator_test_list.txt')
 PATH_TO_DATABASE = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
-def update_database_with_new_channels():
+def update_database_with_new_channels() -> None:
     print("Updating database with new channels...")
 
     creator_ids = []
@@ -35,7 +35,7 @@ def update_database_with_new_channels():
         print(f"Inserted channel {channel_info['name']} into the database.")
 
 
-def insert_channel_into_database(channel_info:dict):
+def insert_channel_into_database(channel_info:dict) -> None:
     conn = sqlite3.connect(PATH_TO_DATABASE) 
     cur = conn.cursor()
     
@@ -55,7 +55,7 @@ def insert_channel_into_database(channel_info:dict):
     conn.commit()
     conn.close()
     
-def check_if_channel_exists(channel_id):
+def check_if_channel_exists(channel_id) -> bool:
     conn = sqlite3.connect(PATH_TO_DATABASE) 
     cur = conn.cursor()
     cur.execute("SELECT * FROM channels WHERE channel_id = ?", (channel_id,))
