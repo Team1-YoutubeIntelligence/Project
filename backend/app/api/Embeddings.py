@@ -10,7 +10,6 @@ class Embedder:
         self.device = "cpu"
         self.embeddings_completed = 0
         self.average_embedding_time = 0.0
-        print(sentence_transformers.__version__)
 
 
     def batch_embed(self, texts:list, batch_size:int=32) -> list:
@@ -21,7 +20,7 @@ class Embedder:
         embeddings = self.model.encode(
             texts, 
             batch_size=batch_size, 
-            show_progress_bar=True, 
+            show_progress_bar=False, 
             device=self.device)
 
         end_time = perf_counter()
