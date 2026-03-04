@@ -1,8 +1,8 @@
 import sqlite3
 import os
-from ...Config import YOUTUBE_API
-from ...app.API.MetadataGetter import MetadataGetter
-from ...app.API.TranscriptGetter import TranscriptGetter
+from Config import YOUTUBE_API
+from app.api.MetadataGetter import MetadataGetter
+from app.api.TranscriptGetter import TranscriptGetter
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 

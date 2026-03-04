@@ -1,6 +1,17 @@
 # 📝 Project TODO List
 ---
 
+
+# Run from backend folder via
+"python3 -m app.app"
+Also run in frontend folder
+"npm install"
+"npm run dev"
+
+
+# To populate the database call from backend folder
+"python3 -m collection.Collection"
+
 ## 🧭 Project Status
 - **Current Phase:** Early Development
 - **Last Updated:** 02/20/2026
