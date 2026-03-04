@@ -5,7 +5,7 @@ from google.genai import errors, types
 
 
 class GeminiInterface:
-    def __init__(self, model_name: str = "gemini-3-flash-preview"):
+    def __init__(self, model_name: str = "gemini-3-flash-preview") -> None:
         self.api_key = os.getenv("GEMINI_API_KEY")
         if not self.api_key:
             raise ValueError("API Key missing. Set GEMINI_API_KEY in your system variables.")
@@ -16,7 +16,7 @@ class GeminiInterface:
             print(f"Failed to initialize client: {e}")
 
     def send_prompt(self, text: str, transcript: str = "", raw: bool = False, **kwargs) -> str:
-        full_text = text
+        full_text : str = text
         if transcript:
             full_text = f"TRANSCRIPT:\n{transcript}\n\nINSTRUCTION:\n{text}"
 
@@ -38,7 +38,7 @@ class GeminiInterface:
         except Exception as e:
             return f"Unexpected Error: {str(e)}"
 
-    def json_wrapper(self, output: str):
+    def json_wrapper(self, output: str) -> str:
         data = {"gemini_response": output}
         return json.dumps(data, indent=4)
 

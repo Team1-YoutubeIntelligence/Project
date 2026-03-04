@@ -9,10 +9,12 @@ from .services import NarrativeService
 
 
 
+
+
 class Collection:
 
 
-    def update_data(recent_video_fetch_limit:int): 
+    def update_data(recent_video_fetch_limit:int) -> None: 
         print("Starting data update...")
         ChannelService.update_database_with_new_channels()
         VideosService.fetch_new_videos(recent_video_fetch_limit)
