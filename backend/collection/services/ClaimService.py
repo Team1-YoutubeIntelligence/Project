@@ -1,7 +1,7 @@
 import sqlite3
 import os
 import json
-from ...app.API.gemini_interface import GeminiInterface
+from app.API.gemini_interface import GeminiInterface
 from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'backend', '.env'))
@@ -10,12 +10,15 @@ load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '.env'))
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
 CLAIM_EXTRACTION_PROMPT = """
-You are a brand safety analyst. Extract all factual claims, opinions presented as facts, and potentially controversial statements from the transcript.
+You are a brand safety analyst. From the transcript, extract subjective statements that are risky, controversial, or strong opinions about products, brands, or people.
 
-Return ONLY a valid JSON array of strings, where each string is a single claim. No explanation, no markdown, no extra text.
+- EXTRACT: Strong opinions (e.g., "I hate this brand"), controversial statements (e.g., "This company is problematic"), and subjective assessments (e.g., "This product has great specs").
+- IGNORE: Greetings, conversational filler, objective facts, questions, and sponsored disclosures.
 
-Example output format:
-["Claim one here.", "Claim two here.", "Claim three here."]
+Return ONLY a valid JSON array of strings.
+
+Example:
+["I hate this brand.", "This product is better than I expected.", "This company is problematic."]
 """
 
 
@@ -26,7 +29,7 @@ class ClaimService:
         if not transcript_text or not transcript_text.strip():
             return []
         try:
-            gemini = GeminiInterface(model_name="gemini-2.5-flash")
+            gemini = GeminiInterface(model_name="gemma-3-4b-it")
             raw = gemini.send_prompt(CLAIM_EXTRACTION_PROMPT, transcript=transcript_text[:1000], max_tokens=4096)
 
             if raw.startswith("```"):
