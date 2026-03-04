@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS narratives (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     narrative_label TEXT NOT NULL,
     description TEXT,
+    claims_involved INTEGER DEFAULT 0,
     created_at TEXT DEFAULT (datetime('now'))
 );
 
