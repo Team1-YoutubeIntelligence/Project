@@ -3,7 +3,7 @@
 
 import os
 
-import backend.app.API.YouTubeAPI as YouTubeAPI
+import backend.app.api.YouTubeAPI as YouTubeAPI
 import sqlite3
 
 PATH_TO_CREATOR_TEST_LIST = os.path.join(os.path.dirname(__file__), '..', 'creator_test_list.txt')
