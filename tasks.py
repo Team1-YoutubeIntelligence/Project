@@ -1,0 +1,128 @@
+import os
+import shutil
+import sys
+import subprocess
+from invoke import task
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+VENV_DIR = os.path.join(ROOT_DIR, 'venv-invoke')
+BACKEND_DIR = os.path.join(ROOT_DIR, 'backend')
+APP_DIR = os.path.join(BACKEND_DIR, 'app')
+FRONTEND_DIR = os.path.join(ROOT_DIR, 'frontend')
+DB_PATH = os.path.join(APP_DIR, 'databases', 'yip.db')
+sys.path.insert(0, ROOT_DIR)    
+
+@task
+def help(c):
+    """Display help information about available commands."""
+    print("Available commands:")
+    print("invoke run -> Runs both backend and frontend concurrently in separate terminal windows.")
+    print("invoke backend -> Runs only the backend server.")
+    print("invoke frontend -> Runs only the frontend development server.")
+    print("invoke collect -l n -> Runs the data collection process, fetching recent videos with a limit of n per channel.")
+    print("invoke collect_claims_only -> Runs the claims-only data collection process, only fetches claims for transcripts that have none.")
+    print("invoke reset_db -> Resets the database by clearing all data.")
+
+@task 
+def run(c):
+    """Run the full application (backend and frontend)."""
+    print("Starting the full application...")
+    if sys.platform == "win32":
+        c.run("start cmd /k invoke backend & start cmd /k invoke frontend")
+    else:
+        subprocess.Popen(["invoke", "backend"])
+    c.run("invoke frontend")
+
+@task
+def setup(c):
+    """Create venv-invoke and install all dependencies."""
+
+    if sys.prefix != sys.base_prefix:
+        print("Error: 'invoke setup' must not be run inside a virtual environment. Deactivate first.")
+        return
+
+    # Remove old venv-invoke if it exists
+    if os.path.exists(VENV_DIR):
+        print("Removing old venv-invoke...")
+        shutil.rmtree(VENV_DIR)
+
+    print("Creating venv-invoke...")
+    c.run(f"python -m venv {VENV_DIR}")
+
+    # Use the venv's python directly — no activation needed, works cross-platform
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+
+    print("Installing app requirements...")
+    c.run(f'"{python}" -u -m pip install -r "{os.path.join(BACKEND_DIR, "requirements.txt")}"')
+
+    print("Setup complete. Use venv-invoke/Scripts/python (or bin/python on Linux) to run manually.")
+
+
+@task
+def install_reqs(c):
+    if sys.prefix == sys.base_prefix:
+        print("Error: 'invoke install-reqs' must be run inside a virtual environment. Activate one first.")
+        return
+
+    print("Installing app requirements...")
+    c.run(f"python -u -m pip install -r {os.path.join(BACKEND_DIR, 'requirements.txt')}")
+
+@task
+def backend(c):
+    """Run the Flask backend server."""
+    if not os.path.exists(VENV_DIR):
+        print("Error: venv-invoke not found. Run 'invoke setup' first.")
+        return
+
+    print("Starting backend server...")
+    with c.cd(BACKEND_DIR):
+        c.run("python -m app.app")
+
+@task 
+def frontend(c):
+    """Run the React frontend server."""
+    print("Starting frontend server...")
+    with c.cd(FRONTEND_DIR):
+        c.run("npm install")
+        c.run("npm run dev")
+
+@task
+def collect(c, limit=1):
+    """Run the data collection process."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}. Create it by running the schema.sql first.")
+        return
+
+    print(f"Starting data collection with recent video fetch limit: {limit}...")
+    with c.cd(BACKEND_DIR):
+        #u flag is to flush output immediately, so we can see progress in real time
+        c.run(f"python -u -m collection.Collection collect {limit}")
+
+@task
+def collect_claims_only(c):
+    """Run the claims-only data collection process."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}. Create it by running the schema.sql first.")
+        return
+
+    print("Starting claims-only data collection...")
+    with c.cd(BACKEND_DIR):
+        #u flag is to flush output immediately, so we can see progress in real time
+        c.run("python -u -m collection.Collection collect_claims_only")
+
+@task
+def reset_db(c):
+    """Reset the database by clearing all data."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}. Nothing to reset.")
+        return
+
+    confirm = input("Warning: This will delete ALL data. Type 'yes' to confirm: ")
+    if confirm.strip().lower() != 'yes':
+        print("Reset cancelled.")
+        return
+
+    print("Resetting the database...")
+    with c.cd(BACKEND_DIR):
+        #u flag is to flush output immediately, so we can see progress in real time
+        c.run("python -u -m collection.Collection reset")

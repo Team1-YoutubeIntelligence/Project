@@ -1,100 +1,168 @@
+from concurrent.futures import ThreadPoolExecutor
 import sqlite3
 import os
 import json
 import time
 from app.api.gemini_interface import GeminiInterface
-from dotenv import load_dotenv
-
-load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'backend', '.env'))
-load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '.env'))
+from app.api.GroqInterface import GroqInterface
 
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
 CLAIM_EXTRACTION_PROMPT = """
-You are a brand safety analyst. From the transcript, extract subjective statements that are risky, controversial, or strong opinions about products, brands, or people.
+You are a brand safety analyst. From the transcript, extract claims that fall into either of the following two categories:
 
-- EXTRACT: Strong opinions (e.g., "I hate this brand"), controversial statements (e.g., "This company is problematic"), and subjective assessments (e.g., "This product has great specs").
-you MUST include the brand/product being mentioned in the claim based on the context if possible.
-- IGNORE: Greetings, conversational filler, objective facts, questions, and sponsored disclosures.
+**Category 1 — Brand & Product Claims**
+Subjective statements that are risky, controversial, or strong opinions about products, brands, or companies.
+- EXTRACT: Strong opinions (e.g., "I hate this brand"), controversial statements (e.g., "This company is problematic"), and subjective assessments (e.g., "This product destroyed the competition").
+- Always include the brand or product name in the claim based on context if possible.
 
-Return ONLY a valid JSON array of strings.
+**Category 2 — Political & Divisive Claims**
+Statements expressing political opinions, ideological stances, or views likely to be socially divisive.
+- EXTRACT: Opinions on political parties, politicians, or governments (e.g., "The current administration is destroying the economy"), statements on divisive social topics (e.g., "Immigration is ruining this country"), and ideological assertions (e.g., "Capitalism is inherently corrupt").
+- Include the subject being discussed (person, party, policy, country) in the claim.
+
+**For both categories:**
+- IGNORE: Greetings, conversational filler, neutral objective facts, rhetorical questions, and sponsored disclosures.
+- Preserve the speaker's original wording as closely as possible — do not paraphrase.
+
+Return ONLY a valid JSON array of strings. Do not include any explanation or markdown.
 
 Example:
-["I hate this brand.", "This product is better than I expected.", "This company is problematic."]
+["I hate Nike's new campaign.", "This company is misleading its customers.", "The current government is completely out of touch with ordinary people.", "Immigration is destroying the fabric of our society."]
 """
 
 
 class ClaimService:
+    def __init__(self):
+        self.groq = GroqInterface()
+        self.gemini = GeminiInterface(model_name="gemma-3-12b-it")
 
-    @staticmethod
-    def extract_claims_with_llm(transcript_text):
-        if not transcript_text or not transcript_text.strip():
-            return []
+    def _extract_claims_with_llm(self, transcript_text: str) -> list[str]:
+        """Call the LLM and parse its JSON response into a list of claim strings.
+        Raises on any failure so the caller can abort the transaction."""
         try:
-            gemini = GeminiInterface(model_name="gemma-3-4b-it")
-            raw = gemini.send_prompt(CLAIM_EXTRACTION_PROMPT, transcript=transcript_text[:1000], max_tokens=4096)
-
-            if raw.startswith("```"):
-                raw = raw.split("```")[1]
-                if raw.startswith("json"):
-                    raw = raw[4:]
-                raw = raw.strip()
-
-            claims = json.loads(raw)
-            if isinstance(claims, list):
-                return [c.strip() for c in claims if isinstance(c, str) and c.strip()]
-            return []
+            raw = self.groq.send_prompt(
+                CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
+            )
         except Exception as e:
-            print(f"Gemini API error: {e}")
-            return []
+            raise RuntimeError(f"LLM error: {str(e)}")
 
-    @staticmethod
-    def insert_claim(cursor, video_id, claim_text):
-        cursor.execute("""
-            INSERT OR IGNORE INTO claims (video_id, claim_text)
-            VALUES (?, ?)
-        """, (video_id, claim_text))
-
-    @staticmethod
-    def extract_claims_from_transcripts_with_no_claims():
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-
-        cursor.execute("""
-            SELECT t.id, t.video_id, t.transcript_text
-            FROM transcripts t
-            WHERE t.are_claims_extracted = 0
-            AND t.transcript_text IS NOT NULL
-        """)
-
-        transcripts = cursor.fetchall()
-
-        for transcript_id, video_id, transcript_text in transcripts:
-            if not transcript_text:
-                continue
-
-            #time repsonse time
-            start_time = time.time()
-            try:
-                claims = ClaimService.extract_claims_with_llm(transcript_text)
-            except Exception as e:
-                print(f"Failed to extract claims for transcript {transcript_id}: {e}")
-                continue
-            end_time = time.time()
-            print(f"Claim extraction for transcript {transcript_id} took {end_time - start_time:.2f} seconds and found {len(claims)} claims.")
         
 
+        if not raw or not raw.strip():
+            raise ValueError("LLM returned an empty response.")
+
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+            raw = raw.strip()
+
+        claims = json.loads(raw)  # raises json.JSONDecodeError on bad output
+        if not isinstance(claims, list):
+            raise ValueError(f"Expected a JSON array, got: {type(claims)}")
+
+        return [c.strip() for c in claims if isinstance(c, str) and c.strip()]
+
+    def _process_transcripts_threaded(self, transcript_id, video_id, transcript_text):
+        start = time.time()
+        try:
+            claims = self._extract_claims_with_llm(transcript_text)
+        except Exception as e:
+            print(f"  LLM error for transcript {transcript_id}: {e} — skipping.")
+            return
+
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            cursor = conn.cursor()
             for claim_text in claims:
-                ClaimService.insert_claim(cursor, video_id, claim_text)
+                cursor.execute("""
+                    INSERT OR IGNORE INTO claims (video_id, claim_text)
+                    VALUES (?, ?)
+                """, (video_id, claim_text))
 
             cursor.execute("""
-                UPDATE transcripts
-                SET are_claims_extracted = 1
-                WHERE id = ?
+                UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
             """, (transcript_id,))
 
             conn.commit()
-            time.sleep(2) #rate limit at 30 requests per minute
 
+            print (f"  Extracted {len(claims)} claims for transcript {transcript_id} (video: {video_id}) in {time.time() - start:.2f}s.")
+        except Exception as e:
+            conn.rollback()
+            print(f"  DB error for transcript {transcript_id}: {e} — rolled back.")
+        finally:
+            conn.close()
+
+    def _process_transcript(self, conn: sqlite3.Connection, transcript_id: int, video_id: str, transcript_text: str) -> bool:
+        """
+        Atomically extract claims from one transcript and mark it as processed.
+        Inserts all claims and updates are_claims_extracted = 1 in a single transaction.
+        Returns True on success, False if the LLM fails (transaction is rolled back).
+        """
+        start = time.time()
+        try:
+            claims = self._extract_claims_with_llm(transcript_text)
+        except Exception as e:
+            print(f"  LLM error for transcript {transcript_id}: {e} — skipping.")
+            return False
+        print(f"  Extracted {len(claims)} claims in {time.time() - start:.2f}s.")
+
+        try:
+            cursor = conn.cursor()
+            for claim_text in claims:
+                cursor.execute("""
+                    INSERT OR IGNORE INTO claims (video_id, claim_text)
+                    VALUES (?, ?)
+                """, (video_id, claim_text))
+
+            cursor.execute("""
+                UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
+            """, (transcript_id,))
+
+            conn.commit()
+            return True
+        except Exception as e:
+            conn.rollback()
+            print(f"  DB error for transcript {transcript_id}: {e} — rolled back.")
+            return False
+
+    def extract_claims_from_transcripts_with_no_claims(self) -> None:
+        """For each unprocessed transcript, extract claims and mark it done — one transaction per transcript."""
+        conn = sqlite3.connect(DB_PATH)
+        transcripts = conn.execute("""
+            SELECT id, video_id, transcript_text
+            FROM transcripts
+            WHERE are_claims_extracted = 0
+            AND transcript_text IS NOT NULL
+        """).fetchall()
+        print(f"Found {len(transcripts)} transcripts to process.")
         conn.close()
+
+        #UN COMMENT FOR SINGLE THREAD TESTING
+        # for transcript_id, video_id, transcript_text in transcripts:
+        #     print(f"Processing transcript {transcript_id} (video: {video_id})...")
+        #     self._process_transcripts_threaded(transcript_id, video_id, transcript_text)
+        #     time.sleep(2)  # stay within 30 req/min rate limit
+
+        #MULTI THREADED VERSION
+        with ThreadPoolExecutor(max_workers=5) as executor:        
+            futures = []
+            for i, (transcript_id, video_id, transcript_text) in enumerate(transcripts):
+                if i > 0:
+                    print(f"  Waiting 3s before next dispatch...")
+                    time.sleep(3)
+                print(f"Submitting transcript {transcript_id} (video: {video_id}) for processing...")
+                futures.append(executor.submit(self._process_transcripts_threaded, transcript_id, video_id, transcript_text))
+
+            # Wait for all to complete
+            for future in futures:
+                future.result()  # we could also add a timeout here if desired
+
+
+
+
+def extract_claims_from_transcripts_with_no_claims() -> None:
+    service = ClaimService()
+    service.extract_claims_from_transcripts_with_no_claims()
