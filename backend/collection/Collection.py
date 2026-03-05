@@ -40,6 +40,11 @@ class Collection:
         conn.commit()
         conn.close()
         print("Data reset complete.")
+    
+    def collect_claims_only() -> None:
+        print("Starting claims-only data collection...")
+        ClaimService.extract_claims_from_transcripts_with_no_claims()
+        print("Claims-only data collection complete.")
 
         
 
@@ -66,6 +71,9 @@ if __name__ == "__main__":
 
     elif command == "reset":
         Collection.reset()
+
+    elif command == "collect_claims_only":
+        Collection.collect_claims_only()
 
     else:
         print(f"Unknown command: '{command}'")
