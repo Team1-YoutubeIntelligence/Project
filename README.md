@@ -3,7 +3,7 @@
 
 # Invoke guide:
 - `invoke` is a Python build tool that abstracts and simplifies CLI operations.
-- Run `invoke --list` to see all available commands, or `invoke help` for a summary.
+- Run `invoke help` for a summary.
 
 | Command | Description |
 |---|---|
