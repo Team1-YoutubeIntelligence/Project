@@ -7,7 +7,7 @@
 
 | Command | Description |
 |---|---|
-| `invoke setup` | Creates `venv-invoke` in the project root and installs all dependencies. **Do not run inside an existing venv.** |
+| `invoke setup` | Creates `venv-invoke` in the project root and installs all dependencies. **Do not run inside an existing venv MAY NOT SHOW PROGRESS BAR, ATTEMPT TO WAIT.** |
 | `invoke install-reqs` | Installs/updates requirements into the currently active environment. |
 | `invoke run` | Runs backend and frontend concurrently in separate terminal windows. **Windows only.** |
 | `invoke backend` | Runs only the Flask backend server. |
