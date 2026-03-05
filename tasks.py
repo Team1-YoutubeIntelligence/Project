@@ -9,6 +9,7 @@ VENV_DIR = os.path.join(ROOT_DIR, 'venv-invoke')
 BACKEND_DIR = os.path.join(ROOT_DIR, 'backend')
 APP_DIR = os.path.join(BACKEND_DIR, 'app')
 FRONTEND_DIR = os.path.join(ROOT_DIR, 'frontend')
+DB_PATH = os.path.join(APP_DIR, 'databases', 'yip.db')
 sys.path.insert(0, ROOT_DIR)    
 
 @task
@@ -59,6 +60,9 @@ def setup(c):
 
 @task
 def install_reqs(c):
+    if sys.prefix == sys.base_prefix:
+        print("Error: 'invoke install-reqs' must be run inside a virtual environment. Activate one first.")
+        return
 
     print("Installing app requirements...")
     c.run(f"python -u -m pip install -r {os.path.join(APP_DIR, 'requirements.txt')}")
@@ -66,6 +70,10 @@ def install_reqs(c):
 @task
 def backend(c):
     """Run the Flask backend server."""
+    if not os.path.exists(VENV_DIR):
+        print("Error: venv-invoke not found. Run 'invoke setup' first.")
+        return
+
     print("Starting backend server...")
     with c.cd(BACKEND_DIR):
         c.run("python -m app.app")
@@ -81,6 +89,10 @@ def frontend(c):
 @task
 def collect(c, limit=1):
     """Run the data collection process."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}. Create it by running the schema.sql first.")
+        return
+
     print(f"Starting data collection with recent video fetch limit: {limit}...")
     with c.cd(BACKEND_DIR):
         #u flag is to flush output immediately, so we can see progress in real time
@@ -89,6 +101,10 @@ def collect(c, limit=1):
 @task
 def collect_claims_only(c):
     """Run the claims-only data collection process."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}. Create it by running the schema.sql first.")
+        return
+
     print("Starting claims-only data collection...")
     with c.cd(BACKEND_DIR):
         #u flag is to flush output immediately, so we can see progress in real time
@@ -97,6 +113,15 @@ def collect_claims_only(c):
 @task
 def reset_db(c):
     """Reset the database by clearing all data."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}. Nothing to reset.")
+        return
+
+    confirm = input("Warning: This will delete ALL data. Type 'yes' to confirm: ")
+    if confirm.strip().lower() != 'yes':
+        print("Reset cancelled.")
+        return
+
     print("Resetting the database...")
     with c.cd(BACKEND_DIR):
         #u flag is to flush output immediately, so we can see progress in real time

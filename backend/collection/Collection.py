@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 from .services import ChannelService 
 from .services import VideosService 
 from .services import ClaimService
+from .services.ClaimService import extract_claims_from_transcripts_with_no_claims as _run_claim_extraction
 from .services import NarrativeService
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'app', 'databases', 'yip.db')
@@ -18,7 +19,7 @@ class Collection:
         print("Starting data update...")
         ChannelService.update_database_with_new_channels()
         VideosService.fetch_new_videos(recent_video_fetch_limit)
-        ClaimService.extract_claims_from_transcripts_with_no_claims()
+        _run_claim_extraction()
         NarrativeService.extract_narratives_from_transcripts_with_no_narratives()
         #ensure channels in creator test list are in the database
         #insert new videos
@@ -41,7 +42,7 @@ class Collection:
     
     def collect_claims_only() -> None:
         print("Starting claims-only data collection...")
-        ClaimService.extract_claims_from_transcripts_with_no_claims()
+        _run_claim_extraction()
         print("Claims-only data collection complete.")
 
         
