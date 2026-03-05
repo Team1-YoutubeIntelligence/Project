@@ -8,7 +8,7 @@ from .services import VideosService
 from .services import ClaimService
 from .services import NarrativeService
 
-DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
+DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'app', 'databases', 'yip.db')
 
 
 
