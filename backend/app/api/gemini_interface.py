@@ -7,7 +7,7 @@ from google.genai import errors, types
 
 class GeminiInterface:
     def __init__(self, model_name: str = "gemini-3-flash-preview") -> None:
-        self.api_key = os.getenv(GEMINI_API)
+        self.api_key = GEMINI_API
         if not self.api_key:
             raise ValueError("API Key missing. Set GEMINI_API_KEY in your system variables.")
         try:
