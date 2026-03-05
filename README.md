@@ -1,6 +1,14 @@
 # 📝 Project TODO List
 ---
 
+# HOW TO RUN:
+- create a venv inside backend folder
+"python3 -m venv venv"
+- activate it
+"source venv/bin/activate"
+"venv/Scripts/activate"
+- install dependecies
+"python3 -m pip install -r requirements.txt"
 
 # Run from backend folder via
 "python3 -m app.app"
