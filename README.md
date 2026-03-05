@@ -9,6 +9,9 @@
 "venv/Scripts/activate"
 - install dependecies
 "python3 -m pip install -r requirements.txt"
+- set "YOUTUBE_API" & "GEMINI_API_KEY"
+on windows: "setx YOUTUBE_API=?"
+on linux: "export YOUTUBE_API=?"
 
 # Run from backend folder via
 "python3 -m app.app"
@@ -18,7 +21,14 @@ Also run in frontend folder
 
 
 # To populate the database call from backend folder
-"python3 -m collection.Collection"
+- replace n with number of recent videos per channel you wish to fetch
+"python3 -m collection.Collection collect n"
+- to reset the database you can run this
+"python3 -m collecttion.Collection rest" 
+
+*note collection may break, if it wont populate claims then
+delete it, create a new one and run "app/databases/schema.sql"
+
 
 ## 🧭 Project Status
 - **Current Phase:** Early Development
