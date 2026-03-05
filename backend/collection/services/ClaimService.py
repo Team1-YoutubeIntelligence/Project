@@ -4,34 +4,51 @@ import os
 import json
 import time
 from app.api.gemini_interface import GeminiInterface
+from app.api.GroqInterface import GroqInterface
 
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
 CLAIM_EXTRACTION_PROMPT = """
-You are a brand safety analyst. From the transcript, extract subjective statements that are risky, controversial, or strong opinions about products, brands, or people.
+You are a brand safety analyst. From the transcript, extract claims that fall into either of the following two categories:
 
-- EXTRACT: Strong opinions (e.g., "I hate this brand"), controversial statements (e.g., "This company is problematic"), and subjective assessments (e.g., "This product has great specs").
-you MUST include the brand/product being mentioned in the claim based on the context if possible.
-- IGNORE: Greetings, conversational filler, objective facts, questions, and sponsored disclosures.
+**Category 1 — Brand & Product Claims**
+Subjective statements that are risky, controversial, or strong opinions about products, brands, or companies.
+- EXTRACT: Strong opinions (e.g., "I hate this brand"), controversial statements (e.g., "This company is problematic"), and subjective assessments (e.g., "This product destroyed the competition").
+- Always include the brand or product name in the claim based on context if possible.
 
-Return ONLY a valid JSON array of strings.
+**Category 2 — Political & Divisive Claims**
+Statements expressing political opinions, ideological stances, or views likely to be socially divisive.
+- EXTRACT: Opinions on political parties, politicians, or governments (e.g., "The current administration is destroying the economy"), statements on divisive social topics (e.g., "Immigration is ruining this country"), and ideological assertions (e.g., "Capitalism is inherently corrupt").
+- Include the subject being discussed (person, party, policy, country) in the claim.
+
+**For both categories:**
+- IGNORE: Greetings, conversational filler, neutral objective facts, rhetorical questions, and sponsored disclosures.
+- Preserve the speaker's original wording as closely as possible — do not paraphrase.
+
+Return ONLY a valid JSON array of strings. Do not include any explanation or markdown.
 
 Example:
-["I hate this brand.", "This product is better than I expected.", "This company is problematic."]
+["I hate Nike's new campaign.", "This company is misleading its customers.", "The current government is completely out of touch with ordinary people.", "Immigration is destroying the fabric of our society."]
 """
 
 
 class ClaimService:
     def __init__(self):
+        self.groq = GroqInterface()
         self.gemini = GeminiInterface(model_name="gemma-3-12b-it")
 
     def _extract_claims_with_llm(self, transcript_text: str) -> list[str]:
         """Call the LLM and parse its JSON response into a list of claim strings.
         Raises on any failure so the caller can abort the transaction."""
-        raw = self.gemini.send_prompt(
-            CLAIM_EXTRACTION_PROMPT, transcript=transcript_text
-        )
+        try:
+            raw = self.groq.send_prompt(
+                CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
+            )
+        except Exception as e:
+            raise RuntimeError(f"LLM error: {str(e)}")
+
+        
 
         if not raw or not raw.strip():
             raise ValueError("LLM returned an empty response.")
@@ -123,11 +140,13 @@ class ClaimService:
         print(f"Found {len(transcripts)} transcripts to process.")
         conn.close()
 
-        #for transcript_id, video_id, transcript_text in transcripts:
-        #    print(f"Processing transcript {transcript_id} (video: {video_id})...")
-        #    ClaimService._process_transcript(conn, transcript_id, video_id, transcript_text)
-        #    time.sleep(2)  # stay within 30 req/min rate limit
+        #UN COMMENT FOR SINGLE THREAD TESTING
+        # for transcript_id, video_id, transcript_text in transcripts:
+        #     print(f"Processing transcript {transcript_id} (video: {video_id})...")
+        #     self._process_transcripts_threaded(transcript_id, video_id, transcript_text)
+        #     time.sleep(2)  # stay within 30 req/min rate limit
 
+        #MULTI THREADED VERSION
         with ThreadPoolExecutor(max_workers=5) as executor:        
             futures = []
             for i, (transcript_id, video_id, transcript_text) in enumerate(transcripts):

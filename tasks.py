@@ -53,7 +53,7 @@ def setup(c):
     python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
 
     print("Installing app requirements...")
-    c.run(f'"{python}" -u -m pip install -r "{os.path.join(APP_DIR, "requirements.txt")}"')
+    c.run(f'"{python}" -u -m pip install -r "{os.path.join(BACKEND_DIR, "requirements.txt")}"')
 
     print("Setup complete. Use venv-invoke/Scripts/python (or bin/python on Linux) to run manually.")
 
@@ -65,7 +65,7 @@ def install_reqs(c):
         return
 
     print("Installing app requirements...")
-    c.run(f"python -u -m pip install -r {os.path.join(APP_DIR, 'requirements.txt')}")
+    c.run(f"python -u -m pip install -r {os.path.join(BACKEND_DIR, 'requirements.txt')}")
 
 @task
 def backend(c):
