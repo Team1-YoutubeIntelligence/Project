@@ -3,10 +3,7 @@ import os
 import json
 import time
 from app.api.gemini_interface import GeminiInterface
-from dotenv import load_dotenv
 
-load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'backend', '.env'))
-load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '.env'))
 
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
@@ -33,7 +30,7 @@ class ClaimService:
             return []
         try:
             gemini = GeminiInterface(model_name="gemma-3-4b-it")
-            raw = gemini.send_prompt(CLAIM_EXTRACTION_PROMPT, transcript=transcript_text[:1000], max_tokens=4096)
+            raw = gemini.send_prompt(CLAIM_EXTRACTION_PROMPT, transcript=transcript_text, max_tokens=8192)
 
             if raw.startswith("```"):
                 raw = raw.split("```")[1]
