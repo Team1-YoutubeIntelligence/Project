@@ -24,7 +24,7 @@ Also run in frontend folder
 - replace n with number of recent videos per channel you wish to fetch
 "python3 -m collection.Collection collect n"
 - to reset the database you can run this
-"python3 -m collecttion.Collection rest" 
+"python3 -m collecttion.Collection reset" 
 
 *note collection may break, if it wont populate claims then
 delete it, create a new one and run "app/databases/schema.sql"
