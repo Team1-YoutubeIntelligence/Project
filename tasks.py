@@ -21,6 +21,7 @@ def help(c):
     print("invoke frontend -> Runs only the frontend development server.")
     print("invoke collect -l n -> Runs the data collection process, fetching recent videos with a limit of n per channel.")
     print("invoke collect_claims_only -> Runs the claims-only data collection process, only fetches claims for transcripts that have none.")
+    print("invoke collect_narratives_only -> Run the narrative-only data collection process, only fetches narratives for transcripts that have none.")
     print("invoke reset_db -> Resets the database by clearing all data.")
 
 @task 
@@ -109,6 +110,18 @@ def collect_claims_only(c):
     with c.cd(BACKEND_DIR):
         #u flag is to flush output immediately, so we can see progress in real time
         c.run("python -u -m collection.Collection collect_claims_only")
+        
+@task
+def collect_narratives_only(c):
+    """Run the narrative-only data collection process."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}.")
+        return
+
+    print("Starting narrative-only data collection...")
+    with c.cd(BACKEND_DIR):
+        #u flag is to flush output immediately, so we can see progress in real time
+        c.run("python -u -m collection.Collection collect_narratives_only")
 
 @task
 def reset_db(c):
