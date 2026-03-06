@@ -51,7 +51,7 @@ class NarrativeService:
                 FROM transcripts
                 WHERE are_narratives_extracted = 0
             """)
-            video_ids = [row[0] for row in cursoe.fetchall()]
+            video_ids = [row[0] for row in cursor.fetchall()]
             
             if not video_ids:
                 print("No new videos to process.")
@@ -60,7 +60,7 @@ class NarrativeService:
                 print(f"Processing Video: {v_id}...")
                 
                 # grab claims for v_id
-                cursor.execute("SECELT id, claim_text FROM claims WHERE video_id = ?", (v_id,))
+                cursor.execute("SELECT id, claim_text FROM claims WHERE video_id = ?", (v_id,))
                 claims_data = cursor.fetchall()
                 
                 if not claims_data:
@@ -86,7 +86,7 @@ class NarrativeService:
                 )
                 
                 try:
-                    narrative_ouput = self.groq.send_prompt(narrative_prompt)
+                    narrative_output = self.groq.send_prompt(narrative_prompt)
                     
                     # save to yip.db
                     cursor.execute(
@@ -105,7 +105,7 @@ class NarrativeService:
                     # update status
                     cursor.execute(
                         "UPDATE transcripts SET are_narratives_extracted = 1 WHERE video_id = ?",
-                        (v_id)
+                        (v_id,)
                     )
                     
                     conn.commit()
@@ -115,7 +115,7 @@ class NarrativeService:
                     # self.cleanup_video_vectors(v_id)
                 
                 except Exception as e:
-                    print(f"Falied to process {v_id}: {e}")
+                    print(f"Failed to process {v_id}: {e}")
             
             
         except Exception as e:
