@@ -3,7 +3,7 @@ import sqlite3
 import os
 import json
 import time
-from app.api.gemini_interface import GeminiInterface
+#from app.api.gemini_interface import GeminiInterface
 from app.api.GroqInterface import GroqInterface
 
 
@@ -36,7 +36,7 @@ Example:
 class ClaimService:
     def __init__(self):
         self.groq = GroqInterface()
-        self.gemini = GeminiInterface(model_name="gemma-3-12b-it")
+        #self.gemini = GeminiInterface(model_name="gemma-3-12b-it")
 
     def _extract_claims_with_llm(self, transcript_text: str) -> list[str]:
         """Call the LLM and parse its JSON response into a list of claim strings.
