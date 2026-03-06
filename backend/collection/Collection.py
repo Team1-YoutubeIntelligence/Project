@@ -7,7 +7,6 @@ from .services import ChannelService
 from .services import VideosService
 from .services import ClaimService
 from .services.ClaimService import extract_claims_from_transcripts_with_no_claims as _run_claim_extraction
-from .services.NarrativeService import extract_narratives_from_transcripts_with_no_narratives as _run_narrative_extraction
 from .services import NarrativeService
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'app', 'databases', 'yip.db')
@@ -50,7 +49,7 @@ class Collection:
         
     def collect_narratives_only() -> None:
         print("Starting narrative-only data collection...")
-        _run_narrative_extraction()
+        NarrativeService.extract_narratives_from_transcripts_with_no_narratives()
         print("Narrative-only data collection complete.")
 
         
