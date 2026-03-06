@@ -4,7 +4,7 @@ from groq import Groq
 class GroqInterface:
     def __init__(self):
         self.api_key = GROQ_API
-        print (self.api_key)
+        #print (self.api_key)
         self.client = Groq(api_key=self.api_key)
         self.model = "openai/gpt-oss-20b"
         self.max_completion_tokens = 10024
