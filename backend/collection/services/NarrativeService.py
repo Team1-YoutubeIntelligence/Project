@@ -111,11 +111,12 @@ class NarrativeService:
                 
                 try:
                     narrative_output = self.groq.send_prompt(narrative_prompt)
+                    narrative_label = self.groq.send_prompt(f"Create a Narrative title for this narrative: {narrative_output}");
                     
                     # save to yip.db
                     cursor.execute(
                         "INSERT INTO narratives (narrative_label, description, claims_involved) VALUES (?, ?, ?)",
-                        (f"Narrative for {v_id}", narrative_output, len(c_ids))
+                        (narrative_label, narrative_output, len(c_ids))
                     )
                     new_narrative_id = cursor.lastrowid
                     
