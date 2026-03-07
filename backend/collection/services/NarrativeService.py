@@ -135,5 +135,11 @@ class NarrativeService:
             print(f"Cleanup failed for {video_id}: {e}")
  
 
-ns = NarrativeService()
-ns.extract_narratives_from_transcripts_with_no_narratives()
+def extract_narratives_from_transcripts_with_no_narratives() -> None:
+    service = NarrativeService()
+    service.extract_narratives_from_transcripts_with_no_narratives()
+    
+    
+def cleanup_video_vectors(video_id : str) -> None:
+    service = NarrativeService()
+    service.cleanup_video_vectors(video_id)
