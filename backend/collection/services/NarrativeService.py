@@ -69,7 +69,7 @@ class NarrativeService:
                     
                 c_ids = [str(c[0]) for c in claims_data]
                 c_texts = [c[1] for c in claims_data]
-                context_block = "\n- ".join(c_texts)
+                #context_block = "\n- ".join(c_texts)
                 
                 # load chromadb with video_id metadata
                 self.collection.upsert(
@@ -78,11 +78,35 @@ class NarrativeService:
                     metadatas=[{"video_id": v_id}] * len(c_texts)
                 )
                 
+                # semantic clustering
+                processed_ids = set()
+                themes = []
+                
+                for i, claim_id in enumerate(c_ids):
+                    if claim_id in processed_ids:
+                        continue
+                    
+                    results = self.collection.query(
+                        query_texts=[c_texts[i]],
+                        n_results=5,
+                        where={"video_id": v_id}
+                    )
+                    
+                    related_claims = results['documents'][0]
+                    related_ids = results['ids'][0]
+                    
+                    themes.append("\n- ".join(related_claims))
+                    processed_ids.update(related_ids)
+                    
+                theme_block = "\n\nTHEME GROUP:\n".join(themes)
+                
+                
                 # groq time
                 narrative_prompt = (
-                    f"You are a professional synthesizer. I am providing you with EVERY atomic claim "
-                    f"extracted from video {v_id}. Your goal is to write a comprehensive, fluid narrative "
-                    f"that incorporates all key points.Do not use bullet points or lists. \n\nClaims:\n{context_block}"
+                    f"You are a professional synthesizer. I am providing you with clustered claims in semantic groups "
+                    f"extracted from video {v_id}. Your goal is to write a comprehensive, fluid narrative that connects these themes."
+                    #f"that incorporates all key points.Do not use bullet points or lists or anything other than plain text. "
+                    f"Make the narrative 1 to 2 sentences long. \n\nClustered Claims:\n{theme_block}"
                 )
                 
                 try:
