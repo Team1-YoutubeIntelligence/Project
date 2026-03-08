@@ -46,6 +46,11 @@ class Collection:
         print("Starting claims-only data collection...")
         _run_claim_extraction()
         print("Claims-only data collection complete.")
+        
+    def collect_narratives_only() -> None:
+        print("Starting narrative-only data collection...")
+        NarrativeService.extract_narratives_from_transcripts_with_no_narratives()
+        print("Narrative-only data collection complete.")
 
         
 

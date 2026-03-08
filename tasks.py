@@ -21,6 +21,7 @@ def help(c):
     print("invoke frontend -> Runs only the frontend development server.")
     print("invoke collect -l n -> Runs the data collection process, fetching recent videos with a limit of n per channel.")
     print("invoke collect_claims_only -> Runs the claims-only data collection process, only fetches claims for transcripts that have none.")
+    print("invoke collect_narratives_only -> Run the narrative-only data collection process, only fetches narratives for transcripts that have none.")
     print("invoke reset_db -> Resets the database by clearing all data.")
 
 @task 
@@ -75,16 +76,18 @@ def backend(c):
         return
 
     print("Starting backend server...")
-    with c.cd(BACKEND_DIR):
-        c.run("python -m app.app")
+    os.chdir(BACKEND_DIR)
+    c.run("python -m app.app")
+    os.chdir(ROOT_DIR)
 
 @task 
 def frontend(c):
     """Run the React frontend server."""
     print("Starting frontend server...")
-    with c.cd(FRONTEND_DIR):
-        c.run("npm install")
-        c.run("npm run dev")
+    os.chdir(FRONTEND_DIR)
+    c.run("npm install")
+    c.run("npm run dev")
+    os.chdir(ROOT_DIR)
 
 @task
 def collect(c, limit=1):
@@ -94,9 +97,10 @@ def collect(c, limit=1):
         return
 
     print(f"Starting data collection with recent video fetch limit: {limit}...")
-    with c.cd(BACKEND_DIR):
-        #u flag is to flush output immediately, so we can see progress in real time
-        c.run(f"python -u -m collection.Collection collect {limit}")
+    os.chdir(BACKEND_DIR)
+    #u flag is to flush output immediately, so we can see progress in real time
+    c.run(f"python -u -m collection.Collection collect {limit}")
+    os.chdir(ROOT_DIR)
 
 @task
 def collect_claims_only(c):
@@ -106,9 +110,23 @@ def collect_claims_only(c):
         return
 
     print("Starting claims-only data collection...")
-    with c.cd(BACKEND_DIR):
-        #u flag is to flush output immediately, so we can see progress in real time
-        c.run("python -u -m collection.Collection collect_claims_only")
+    os.chdir(BACKEND_DIR)
+    #u flag is to flush output immediately, so we can see progress in real time
+    c.run("python -u -m collection.Collection collect_claims_only")
+    os.chdir(ROOT_DIR)
+        
+@task
+def collect_narratives_only(c):
+    """Run the narrative-only data collection process."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}.")
+        return
+
+    print("Starting narrative-only data collection...")
+    os.chdir(BACKEND_DIR)
+    #u flag is to flush output immediately, so we can see progress in real time
+    c.run("python -u -m collection.Collection collect_narratives_only")
+    os.chdir(ROOT_DIR)
 
 @task
 def reset_db(c):
@@ -123,6 +141,7 @@ def reset_db(c):
         return
 
     print("Resetting the database...")
-    with c.cd(BACKEND_DIR):
-        #u flag is to flush output immediately, so we can see progress in real time
-        c.run("python -u -m collection.Collection reset")
+    os.chdir(BACKEND_DIR)
+    #u flag is to flush output immediately, so we can see progress in real time
+    c.run("python -u -m collection.Collection reset")
+    os.chdir(ROOT_DIR)
