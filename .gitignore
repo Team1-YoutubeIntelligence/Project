@@ -7,6 +7,8 @@ build/
 .venv/
 venv/
 env/
+.venv312/
+backend/app/databases/chroma_db/
 
 # Node
 node_modules/
@@ -14,6 +16,8 @@ frontend/dist/
 
 # Database
 *.db
+backend/app/databases/chroma_db/
+
 
 # Transcripts
 *.transcript
