@@ -45,8 +45,8 @@ python3 -m pip install -r backend/app/requirements.txt
 
 ## Environment variables
 Set before running the app:
-- **Windows:** `setx YOUTUBE_API "your_key"` and `setx GEMINI_API_KEY "your_key"`
-- **Linux/Mac:** `export YOUTUBE_API=your_key` and `export GEMINI_API_KEY=your_key`
+- **Windows:** `setx YOUTUBE_API "your_key"` and `setx GROQ_API_KEY "your_key"`
+- **Linux/Mac:** `export YOUTUBE_API=your_key` and `export GROQ_API_KEY=your_key`
 
 ## Running the app
 Use invoke (recommended):
