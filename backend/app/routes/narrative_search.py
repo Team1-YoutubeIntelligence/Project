@@ -1,13 +1,15 @@
 import logging
+import os
+import sys
+import chromadb
+from chromadb.utils import embedding_functions
 from flask import Blueprint, jsonify, request
-import sys, os 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-from collection.services.NarrativeService import NarrativeService
 
 logger = logging.getLogger(__name__)
 
 narrative_search_bp = Blueprint("narrative_search", __name__)
 
+CHROMA_PATH = os.path.join(os.path.dirname(__file__), '..', 'databases', 'chroma_db')
 
 @narrative_search_bp.post("/api/query/narrative_search")
 def narrative_search():
@@ -24,10 +26,9 @@ def narrative_search():
     {
         "results": [
             {
-                "narrative_id": 1,
-                "narrative_label": "...",
-                "description": "...",
-                "distance": 0.15
+                "narrative_id": "...",
+                "distance": 0.15,
+                "metadata": { "video_id": "..." }
             }
         ],
         "count": 1
@@ -54,8 +55,29 @@ def narrative_search():
     limit = min(limit, 50)
 
     try:
-        results = NarrativeService.search_narratives(query_text, limit)
-        return jsonify({"results": results, "count": len(results)}), 200
+        emb_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+            model_name="all-MiniLM-L6-v2"
+        )
+        client = chromadb.PersistentClient(path=CHROMA_PATH)
+        collection = client.get_or_create_collection(
+            name="video_claims",
+            embedding_function=emb_fn
+        )
+
+        results = collection.query(
+            query_texts=[query_text],
+            n_results=limit
+        )
+
+        formatted = []
+        for i in range(len(results["ids"][0])):
+            formatted.append({
+                "narrative_id": results["ids"][0][i],
+                "distance": round(results["distances"][0][i], 6),
+                "metadata": results["metadatas"][0][i]
+            })
+
+        return jsonify({"results": formatted, "count": len(formatted)}), 200
 
     except Exception as e:
         logger.exception("Error during narrative search")
