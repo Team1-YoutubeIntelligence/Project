@@ -175,9 +175,9 @@ def query_channel():
         return jsonify({"error": "Request body must be valid JSON."}), 400
 
     channel_identifier = (
-        body.get("channel_id", "").strip()
-        or body.get("channel_url", "").strip()
-        or body.get("query", "").strip()
+            body.get("channel_id", "").strip()
+            or body.get("channel_url", "").strip()
+            or body.get("query", "").strip()
     )
 
     if not channel_identifier:
@@ -247,6 +247,22 @@ def query_channel():
                 claim["narratives"] = [dict(n) for n in cur.fetchall()]
 
             video["claims"] = claims
+
+            # --- Comments (top 50 by likes for preview) ---
+            cur.execute(
+                "SELECT comment_text, author_name, like_count, sentiment_label, sentiment_score, toxicity_score, brand_safety_flag "
+                "FROM comments WHERE video_id = ? ORDER BY like_count DESC LIMIT 50",
+                (video["video_id"],),
+            )
+            video["comments"] = [dict(c) for c in cur.fetchall()]
+
+            # --- Comment sentiment aggregate ---
+            cur.execute(
+                "SELECT * FROM video_comment_sentiment WHERE video_id = ?",
+                (video["video_id"],),
+            )
+            sentiment_row = cur.fetchone()
+            video["comment_sentiment"] = dict(sentiment_row) if sentiment_row else None
 
         return jsonify({"channel": channel, "videos": videos}), 200
 

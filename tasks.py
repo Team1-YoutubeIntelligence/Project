@@ -10,7 +10,7 @@ BACKEND_DIR = os.path.join(ROOT_DIR, 'backend')
 APP_DIR = os.path.join(BACKEND_DIR, 'app')
 FRONTEND_DIR = os.path.join(ROOT_DIR, 'frontend')
 DB_PATH = os.path.join(APP_DIR, 'databases', 'yip.db')
-sys.path.insert(0, ROOT_DIR)    
+sys.path.insert(0, ROOT_DIR)
 
 @task
 def help(c):
@@ -24,7 +24,7 @@ def help(c):
     print("invoke collect_narratives_only -> Run the narrative-only data collection process, only fetches narratives for transcripts that have none.")
     print("invoke reset_db -> Resets the database by clearing all data.")
 
-@task 
+@task
 def run(c):
     """Run the full application (backend and frontend)."""
     print("Starting the full application...")
@@ -80,7 +80,7 @@ def backend(c):
     c.run("python -m app.app")
     os.chdir(ROOT_DIR)
 
-@task 
+@task
 def frontend(c):
     """Run the React frontend server."""
     print("Starting frontend server...")
@@ -114,7 +114,7 @@ def collect_claims_only(c):
     #u flag is to flush output immediately, so we can see progress in real time
     c.run("python -u -m collection.Collection collect_claims_only")
     os.chdir(ROOT_DIR)
-        
+
 @task
 def collect_narratives_only(c):
     """Run the narrative-only data collection process."""
@@ -126,6 +126,54 @@ def collect_narratives_only(c):
     os.chdir(BACKEND_DIR)
     #u flag is to flush output immediately, so we can see progress in real time
     c.run("python -u -m collection.Collection collect_narratives_only")
+    os.chdir(ROOT_DIR)
+
+@task
+def collect_comments_only(c):
+    """Fetch comments for videos that don't have them yet."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}.")
+        return
+
+    print("Starting comment collection...")
+    os.chdir(BACKEND_DIR)
+    c.run("python -u -m collection.Collection collect_comments_only")
+    os.chdir(ROOT_DIR)
+
+@task
+def backfill_comments(c, limit=0):
+    """Backfill comments for existing videos. Use --limit N to process in batches."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}.")
+        return
+
+    print(f"Starting comment backfill (limit: {limit if limit else 'all'})...")
+    os.chdir(BACKEND_DIR)
+    c.run(f"python -u -m collection.Collection backfill_comments {limit}")
+    os.chdir(ROOT_DIR)
+
+@task
+def analyze_comments(c):
+    """Run sentiment analysis on pending comments and compute video aggregates."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}.")
+        return
+
+    print("Starting comment sentiment analysis...")
+    os.chdir(BACKEND_DIR)
+    c.run("python -u -m collection.Collection analyze_comments")
+    os.chdir(ROOT_DIR)
+
+@task
+def migrate_db(c):
+    """Run database migrations (safe to run multiple times)."""
+    if not os.path.exists(DB_PATH):
+        print(f"Error: Database not found at {DB_PATH}.")
+        return
+
+    print("Running database migrations...")
+    os.chdir(BACKEND_DIR)
+    c.run("python -u -m app.databases.migrate_add_comments")
     os.chdir(ROOT_DIR)
 
 @task
