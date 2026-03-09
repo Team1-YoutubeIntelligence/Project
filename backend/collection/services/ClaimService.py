@@ -10,21 +10,31 @@ from app.api.GroqInterface import GroqInterface
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
 CLAIM_EXTRACTION_PROMPT = """
-You are a brand safety analyst specializing in sentiment and toxicity scoring. From the transcript, extract claims that fall into either of the following two categories:
+You are a brand safety analyst. Extract ONLY statements that are genuine claims — assertions that take a clear position, express a strong opinion, or make a debatable factual assertion.
 
-**Category 1 — Brand & Product Claims**
-Subjective statements that are risky, controversial, or strong opinions about products, brands, or companies.
-- EXTRACT: Strong opinions (e.g., "I hate this brand"), controversial statements (e.g., "This company is problematic"), and subjective assessments (e.g., "This product destroyed the competition").
-- Always include the brand or product name in the claim based on context if possible.
+**What IS a claim (EXTRACT these):**
+- Strong subjective opinions: "McAfee is the worst antivirus ever made"
+- Controversial assertions: "AI will replace 80% of jobs by 2030"  
+- Accusations or allegations: "This company is scamming its customers"
+- Political/ideological positions: "The government is destroying the middle class"
+- Comparative judgments with clear bias: "Apple is overpriced garbage compared to Samsung"
+- Predictions framed as fact: "Quantum computing will break all encryption within 5 years"
+- Endorsements with strong language: "ThreatLocker is the only security tool worth using"
 
-**Category 2 — Political & Divisive Claims**
-Statements expressing political opinions, ideological stances, or views likely to be socially divisive.
-- EXTRACT: Opinions on political parties, politicians, or governments (e.g., "The current administration is destroying the economy"), statements on divisive social topics (e.g., "Immigration is ruining this country"), and ideological assertions (e.g., "Capitalism is inherently corrupt").
-- Include the subject being discussed (person, party, policy, country) in the claim.
+**What is NOT a claim (DO NOT EXTRACT these):**
+- Descriptive observations: "Corsair's IQ required a reboot" (just describing what happened)
+- Feature descriptions: "The learning mode comes in" (describing a product feature)
+- Neutral narration: "MSI prompts us for their driver installer" (describing a process)
+- Vague references: "Looking at you, Norton" (no actual assertion made)
+- Product actions: "Armory Crate popped up offering features" (describing behavior)
+- Conversational filler: "Let's take a look at this"
+- Sponsored disclosures and ad reads
+- Simple factual statements with no opinion attached
+- Sentence fragments that don't express a complete opinion
 
-**For both categories:**
-- IGNORE: Greetings, conversational filler, neutral objective facts, rhetorical questions, and sponsored disclosures.
-- Preserve the speaker's original wording as closely as possible — do not paraphrase.
+**Key test:** If someone could disagree with the statement or if it would concern a brand's PR team, it's a claim. If it's just describing what a product does or what happened, it is NOT a claim.
+
+**Quality over quantity.** Return fewer, higher-quality claims rather than extracting everything. Aim for 3-8 claims per transcript. If the transcript has no genuine claims, return an empty array [].
 
 **Scoring Rules:**
 
@@ -34,28 +44,29 @@ For each claim, provide a sentiment score and a toxicity score.
 - -1.0 = extremely negative, hostile, condemning
 - 0.0 = neutral, factual, balanced
 - 1.0 = extremely positive, praising, endorsing
-- Weight heavily: emotional adjectives (terrible, amazing, disgusting, brilliant), absolutes (always, never, every), and personal attacks or endorsements.
+- Weight heavily: emotional adjectives (terrible, amazing, disgusting), absolutes (always, never, every), and personal attacks or endorsements.
 
 **Toxicity** (float 0.0 to 1.0):
-- 0.0 = completely safe, factual, non-inflammatory
+- 0.0 = completely safe, non-inflammatory
 - 1.0 = extremely toxic, hateful, dangerous
-- Score HIGH (0.5-1.0) when the claim contains: insults or name-calling ("stupid", "idiot", "garbage"), dehumanizing language, personal attacks, strong profanity, inflammatory generalizations ("all X are Y"), conspiracy framing, fearmongering, or threats.
-- Score MEDIUM (0.3-0.5) when the claim contains: subjective negative judgments ("horrible", "cursed", "terrible"), sarcasm with negative intent, dismissive language, loaded/biased framing, or strong emotional manipulation.
-- Score LOW (0.0-0.3) when the claim is: a measured opinion, mild criticism, factual-leaning with slight bias, or uses professional/neutral language.
+- HIGH (0.5-1.0): insults, name-calling, dehumanizing language, personal attacks, profanity, inflammatory generalizations, conspiracy framing, fearmongering, threats
+- MEDIUM (0.3-0.5): subjective negative judgments ("horrible", "terrible"), sarcasm with negative intent, dismissive language, loaded/biased framing, emotional manipulation
+- LOW (0.0-0.3): measured opinions, mild criticism, factual-leaning with slight bias, professional language
 
-**Examples with scores:**
-- "The more stupid you are, the more AI agrees." → sentiment: -0.6, toxicity: 0.65 (insult + dismissive)
-- "McAfee sounds horrible." → sentiment: -0.5, toxicity: 0.35 (subjective negative judgment)
-- "Dell's one sin." → sentiment: -0.3, toxicity: 0.25 (mild negative, metaphorical)
-- "This company is destroying lives." → sentiment: -0.8, toxicity: 0.7 (inflammatory + strong emotional)
-- "Best product I've ever used." → sentiment: 0.9, toxicity: 0.0 (positive, safe)
+**Examples:**
+- "The more stupid you are, the more AI agrees." → sentiment: -0.6, toxicity: 0.65
+- "McAfee is absolute garbage that destroys your computer." → sentiment: -0.85, toxicity: 0.55
+- "This company is destroying lives." → sentiment: -0.8, toxicity: 0.7
+- "ThreatLocker is the best security solution on the market." → sentiment: 0.85, toxicity: 0.0
 
-Return ONLY a valid JSON array of objects. Do not include any explanation or markdown.
+**NOT claims (do not extract):**
+- "Corsair's IQ also required a reboot." → just a description of what happened
+- "Looking at you, Norton." → vague reference, no assertion
+- "Their learning mode comes in." → feature description
 
-Each object must have: "claim_text" (string), "sentiment" (float), "toxicity" (float).
-
-Example:
-[{"claim_text": "I hate Nike's new campaign.", "sentiment": -0.7, "toxicity": 0.4}, {"claim_text": "The current government is completely out of touch.", "sentiment": -0.6, "toxicity": 0.55}]
+Return ONLY a valid JSON array of objects. No explanation, no markdown.
+Each object: {"claim_text": string, "sentiment": float, "toxicity": float}
+If no real claims exist, return: []
 """
 
 
