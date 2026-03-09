@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import "./App.css";
-import { queryChannel, ApiError } from "./services/api";
+import { queryChannel, narrativeSearch, ApiError } from "./services/api";
 import {
   compactNumber,
   formatDate,
@@ -16,6 +16,12 @@ import {
   Tooltip,
   ResponsiveContainer,
   CartesianGrid,
+  PieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  Legend,
 } from "recharts";
 
 /* ================================================================
@@ -24,6 +30,7 @@ import {
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: "📊" },
   { id: "claims", label: "Claims", icon: "⚠" },
+  { id: "sentiment", label: "Sentiment", icon: "🎯" },
   { id: "narratives", label: "Narratives", icon: "🧭" },
   { id: "trends", label: "Trends", icon: "📈" },
   { id: "settings", label: "Settings", icon: "⚙" },
@@ -83,8 +90,10 @@ export default function App() {
         return <DashboardPage {...shared} />;
       case "claims":
         return <ClaimsPage {...shared} />;
+      case "sentiment":
+        return <SentimentAnalysisPage {...shared} />;
       case "narratives":
-        return <PlaceholderPage title="Narrative Mapping" icon="🧭" desc="This section will visualize narrative clusters detected across channel content — grouping related claims into high-level themes with prominence scoring and temporal analysis." />;
+        return <NarrativesPage />;
       case "trends":
         return <PlaceholderPage title="Trend Detection" icon="📈" desc="This section will show temporal discussion patterns, claim frequency over time, and peak detection across analyzed channels." />;
       case "settings":
@@ -95,28 +104,28 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
-      <Header
-        onSearch={handleHeaderSearch}
-        loading={loading}
-        onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-      />
-
-      <div className="app-body">
-        <Sidebar
-          activeSection={activeSection}
-          onNavigate={(id) => { setActiveSection(id); setSidebarOpen(false); }}
-          isOpen={sidebarOpen}
+      <div className="app-shell">
+        <Header
+            onSearch={handleHeaderSearch}
+            loading={loading}
+            onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         />
 
-        {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
+        <div className="app-body">
+          <Sidebar
+              activeSection={activeSection}
+              onNavigate={(id) => { setActiveSection(id); setSidebarOpen(false); }}
+              isOpen={sidebarOpen}
+          />
 
-        <main className="main-area">
-          <div className="main-content">{renderPage()}</div>
-          <Footer />
-        </main>
+          {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
+
+          <main className="main-area">
+            <div className="main-content">{renderPage()}</div>
+            <Footer />
+          </main>
+        </div>
       </div>
-    </div>
   );
 }
 
@@ -131,37 +140,37 @@ function Header({ onSearch, loading, onToggleSidebar }) {
   };
 
   return (
-    <header className="yip-header">
-      <button className="hamburger" onClick={onToggleSidebar} aria-label="Toggle menu">
-        <span /><span /><span />
-      </button>
-      <div className="header-brand">
-        <span className="brand-icon">◆</span>
-        <span className="brand-text">YIP</span>
-        <span className="brand-sub">YouTube Intelligence Platform</span>
-      </div>
-      <form className="header-search" onSubmit={handleSubmit}>
-        <input
-          type="text"
-          placeholder="Quick search channels..."
-          value={localInput}
-          onChange={(e) => setLocalInput(e.target.value)}
-          className="header-search-input"
-          disabled={loading}
-        />
-        <button type="submit" className="header-search-btn" disabled={!localInput.trim() || loading}>
-          Search
+      <header className="yip-header">
+        <button className="hamburger" onClick={onToggleSidebar} aria-label="Toggle menu">
+          <span /><span /><span />
         </button>
-      </form>
-      <div className="header-right">
-        <button className="profile-btn" title="User Profile">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        </button>
-      </div>
-    </header>
+        <div className="header-brand">
+          <span className="brand-icon">◆</span>
+          <span className="brand-text">YIP</span>
+          <span className="brand-sub">YouTube Intelligence Platform</span>
+        </div>
+        <form className="header-search" onSubmit={handleSubmit}>
+          <input
+              type="text"
+              placeholder="Quick search channels..."
+              value={localInput}
+              onChange={(e) => setLocalInput(e.target.value)}
+              className="header-search-input"
+              disabled={loading}
+          />
+          <button type="submit" className="header-search-btn" disabled={!localInput.trim() || loading}>
+            Search
+          </button>
+        </form>
+        <div className="header-right">
+          <button className="profile-btn" title="User Profile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </button>
+        </div>
+      </header>
   );
 }
 
@@ -170,23 +179,23 @@ function Header({ onSearch, loading, onToggleSidebar }) {
    ================================================================ */
 function Sidebar({ activeSection, onNavigate, isOpen }) {
   return (
-    <aside className={`yip-sidebar ${isOpen ? "open" : ""}`}>
-      <nav className="sidebar-nav">
-        {NAV_ITEMS.map((item) => (
-          <button
-            key={item.id}
-            className={`sidebar-item ${activeSection === item.id ? "active" : ""}`}
-            onClick={() => onNavigate(item.id)}
-          >
-            <span className="sidebar-icon">{item.icon}</span>
-            <span className="sidebar-label">{item.label}</span>
-          </button>
-        ))}
-      </nav>
-      <div className="sidebar-bottom">
-        <div className="sidebar-version">YIP v0.1 · UTD Team 1</div>
-      </div>
-    </aside>
+      <aside className={`yip-sidebar ${isOpen ? "open" : ""}`}>
+        <nav className="sidebar-nav">
+          {NAV_ITEMS.map((item) => (
+              <button
+                  key={item.id}
+                  className={`sidebar-item ${activeSection === item.id ? "active" : ""}`}
+                  onClick={() => onNavigate(item.id)}
+              >
+                <span className="sidebar-icon">{item.icon}</span>
+                <span className="sidebar-label">{item.label}</span>
+              </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="sidebar-version">YIP v0.1 · UTD Team 1</div>
+        </div>
+      </aside>
   );
 }
 
@@ -195,17 +204,17 @@ function Sidebar({ activeSection, onNavigate, isOpen }) {
    ================================================================ */
 function Footer() {
   return (
-    <footer className="yip-footer">
-      <div className="footer-left">
-        <span className="footer-brand">◆ YIP</span>
-        <span className="footer-copy">© {new Date().getFullYear()} Team 1 — UT Dallas</span>
-      </div>
-      <div className="footer-links">
-        <a href="#privacy">Privacy Policy</a>
-        <a href="#terms">Terms of Service</a>
-        <a href="#contact">Contact</a>
-      </div>
-    </footer>
+      <footer className="yip-footer">
+        <div className="footer-left">
+          <span className="footer-brand">◆ YIP</span>
+          <span className="footer-copy">© {new Date().getFullYear()} Team 1 — UT Dallas</span>
+        </div>
+        <div className="footer-links">
+          <a href="#privacy">Privacy Policy</a>
+          <a href="#terms">Terms of Service</a>
+          <a href="#contact">Contact</a>
+        </div>
+      </footer>
   );
 }
 
@@ -263,93 +272,93 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
       if (date) counts[date] = (counts[date] || 0) + 1;
     }
     return Object.entries(counts)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, mentions]) => ({ date: formatDate(date), mentions }));
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, mentions]) => ({ date: formatDate(date), mentions }));
   }, [allClaims]);
 
   return (
-    <div className="page">
-      <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+      <div className="page">
+        <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
 
-      {error && <ErrorBanner message={error} />}
-      {loading && <LoadingIndicator />}
-      {!channel && !loading && !error && <HeroSection />}
+        {error && <ErrorBanner message={error} />}
+        {loading && <LoadingIndicator />}
+        {!channel && !loading && !error && <HeroSection />}
 
-      {channel && !loading && (
-        <div className="results-container">
-          {/* Channel Card */}
-          <div className="channel-card">
-            <div className="channel-left">
-              <div className="channel-logo">{channel.name?.charAt(0).toUpperCase() || "?"}</div>
-              <div>
-                <h2>{channel.name}</h2>
-                <p className="channel-subtitle">YouTube Channel</p>
-                <div className="channel-stats">
-                  <StatBox label="Subscribers" value={compactNumber(channel.subscriber_count)} />
-                  <StatBox label="Videos Analyzed" value={videos.length} />
-                  <StatBox label="Created" value={formatDate(channel.created_at)} />
+        {channel && !loading && (
+            <div className="results-container">
+              {/* Channel Card */}
+              <div className="channel-card">
+                <div className="channel-left">
+                  <div className="channel-logo">{channel.name?.charAt(0).toUpperCase() || "?"}</div>
+                  <div>
+                    <h2>{channel.name}</h2>
+                    <p className="channel-subtitle">YouTube Channel</p>
+                    <div className="channel-stats">
+                      <StatBox label="Subscribers" value={compactNumber(channel.subscriber_count)} />
+                      <StatBox label="Videos Analyzed" value={videos.length} />
+                      <StatBox label="Created" value={formatDate(channel.created_at)} />
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Risk */}
-          {riskScore !== null && (
-            <div className="risk-card">
-              <div className="risk-header">
-                <h3>Risk Assessment</h3>
-                <div className={`risk-score ${getRiskLevel()}`}>{riskScore}/100</div>
+              {/* Risk */}
+              {riskScore !== null && (
+                  <div className="risk-card">
+                    <div className="risk-header">
+                      <h3>Risk Assessment</h3>
+                      <div className={`risk-score ${getRiskLevel()}`}>{riskScore}/100</div>
+                    </div>
+                    <div className="risk-bar">
+                      <div className="risk-fill" style={{ width: `${riskScore}%` }} />
+                    </div>
+                  </div>
+              )}
+
+              {/* Claims */}
+              <div className="claims-card">
+                <div className="claims-header">
+                  <div><h3>Claims Analysis</h3><p>Extracted factual statements</p></div>
+                  <div className="claims-total">{allClaims.length}<span>Total Claims</span></div>
+                </div>
+                {allClaims.length === 0
+                    ? <p className="empty-state">No claims found for this channel.</p>
+                    : allClaims.map((claim, i) => <ClaimItem key={claim.id || i} claim={claim} />)
+                }
               </div>
-              <div className="risk-bar">
-                <div className="risk-fill" style={{ width: `${riskScore}%` }} />
+
+              {/* Narratives */}
+              <div className="narratives-card">
+                <div className="narratives-header">
+                  <div><h3>Narrative Mapping</h3><p>High-level themes across claims</p></div>
+                  <div className="narratives-total">{allNarratives.length}<span>Active Narratives</span></div>
+                </div>
+                {allNarratives.length === 0
+                    ? <p className="empty-state">No narratives detected.</p>
+                    : allNarratives.map((n, i) => <NarrativeItem key={n.id || i} narrative={n} />)
+                }
               </div>
-            </div>
-          )}
 
-          {/* Claims */}
-          <div className="claims-card">
-            <div className="claims-header">
-              <div><h3>Claims Analysis</h3><p>Extracted factual statements</p></div>
-              <div className="claims-total">{allClaims.length}<span>Total Claims</span></div>
+              {/* Trends Chart */}
+              {trendData.length > 0 && (
+                  <div className="narratives-card">
+                    <div className="narratives-header">
+                      <div><h3>Trend Detection</h3><p>Temporal discussion intensity</p></div>
+                    </div>
+                    <ResponsiveContainer width="100%" height={300}>
+                      <LineChart data={trendData}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="date" />
+                        <YAxis />
+                        <Tooltip />
+                        <Line type="monotone" dataKey="mentions" stroke="#4f46e5" strokeWidth={3} dot={{ r: 4 }} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+              )}
             </div>
-            {allClaims.length === 0
-              ? <p className="empty-state">No claims found for this channel.</p>
-              : allClaims.map((claim, i) => <ClaimItem key={claim.id || i} claim={claim} />)
-            }
-          </div>
-
-          {/* Narratives */}
-          <div className="narratives-card">
-            <div className="narratives-header">
-              <div><h3>Narrative Mapping</h3><p>High-level themes across claims</p></div>
-              <div className="narratives-total">{allNarratives.length}<span>Active Narratives</span></div>
-            </div>
-            {allNarratives.length === 0
-              ? <p className="empty-state">No narratives detected.</p>
-              : allNarratives.map((n, i) => <NarrativeItem key={n.id || i} narrative={n} />)
-            }
-          </div>
-
-          {/* Trends Chart */}
-          {trendData.length > 0 && (
-            <div className="narratives-card">
-              <div className="narratives-header">
-                <div><h3>Trend Detection</h3><p>Temporal discussion intensity</p></div>
-              </div>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={trendData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="mentions" stroke="#4f46e5" strokeWidth={3} dot={{ r: 4 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+        )}
+      </div>
   );
 }
 
@@ -406,71 +415,71 @@ function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onA
   };
 
   return (
-    <div className="page">
-      <div className="page-intro"><h1>Claims Database</h1><p>Query claims by YouTube channel. Results displayed in a sortable table.</p></div>
+      <div className="page">
+        <div className="page-intro"><h1>Claims Database</h1><p>Query claims by YouTube channel. Results displayed in a sortable table.</p></div>
 
-      <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+        <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
 
-      {error && <ErrorBanner message={error} />}
-      {loading && <LoadingIndicator />}
+        {error && <ErrorBanner message={error} />}
+        {loading && <LoadingIndicator />}
 
-      {result && !loading && (
-        <>
-          {result.channel && (
-            <div className="channel-card compact">
-              <div className="channel-left">
-                <div className="channel-logo small">{result.channel.name?.charAt(0).toUpperCase() || "?"}</div>
-                <div>
-                  <h3>{result.channel.name}</h3>
-                  <p className="channel-subtitle">{compactNumber(result.channel.subscriber_count)} subscribers</p>
-                </div>
-              </div>
-            </div>
-          )}
+        {result && !loading && (
+            <>
+              {result.channel && (
+                  <div className="channel-card compact">
+                    <div className="channel-left">
+                      <div className="channel-logo small">{result.channel.name?.charAt(0).toUpperCase() || "?"}</div>
+                      <div>
+                        <h3>{result.channel.name}</h3>
+                        <p className="channel-subtitle">{compactNumber(result.channel.subscriber_count)} subscribers</p>
+                      </div>
+                    </div>
+                  </div>
+              )}
 
-          {flatClaims.length === 0 ? (
-            <div className="empty-state-box"><span className="empty-icon">⚠</span><p>No claims found for this channel.</p></div>
-          ) : (
-            <div className="table-wrapper">
-              <table className="claims-table">
-                <thead>
-                  <tr>
-                    <th onClick={() => handleSort("id")}>Claim ID <SortArrow col="id" /></th>
-                    <th onClick={() => handleSort("video_title")}>Video <SortArrow col="video_title" /></th>
-                    <th>Claim Text</th>
-                    <th onClick={() => handleSort("sentiment")}>Sentiment <SortArrow col="sentiment" /></th>
-                    <th onClick={() => handleSort("toxicity")}>Toxicity <SortArrow col="toxicity" /></th>
-                    <th onClick={() => handleSort("status")}>Status <SortArrow col="status" /></th>
-                    <th onClick={() => handleSort("created_at")}>Date <SortArrow col="created_at" /></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sorted.map((row) => {
-                    const sent = sentimentInfo(row.sentiment);
-                    const tox = toxicityInfo(row.toxicity);
-                    return (
-                      <tr key={row.id}>
-                        <td className="mono-cell">#{row.id}</td>
-                        <td className="truncate-cell" title={row.video_id}>{row.video_title}</td>
-                        <td className="claim-cell">{row.claim_text}</td>
-                        <td><span className={`badge sentiment-${sent.cls}`}>{sent.label}</span></td>
-                        <td><span className={`badge toxicity-${tox.cls}`}>{tox.label}</span></td>
-                        <td><span className={`badge status-${row.status.toLowerCase().replace(/\s/g, "-")}`}>{row.status}</span></td>
-                        <td className="date-cell">{formatDate(row.created_at)}</td>
+              {flatClaims.length === 0 ? (
+                  <div className="empty-state-box"><span className="empty-icon">⚠</span><p>No claims found for this channel.</p></div>
+              ) : (
+                  <div className="table-wrapper">
+                    <table className="claims-table">
+                      <thead>
+                      <tr>
+                        <th onClick={() => handleSort("id")}>Claim ID <SortArrow col="id" /></th>
+                        <th onClick={() => handleSort("video_title")}>Video <SortArrow col="video_title" /></th>
+                        <th>Claim Text</th>
+                        <th onClick={() => handleSort("sentiment")}>Sentiment <SortArrow col="sentiment" /></th>
+                        <th onClick={() => handleSort("toxicity")}>Toxicity <SortArrow col="toxicity" /></th>
+                        <th onClick={() => handleSort("status")}>Status <SortArrow col="status" /></th>
+                        <th onClick={() => handleSort("created_at")}>Date <SortArrow col="created_at" /></th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      )}
+                      </thead>
+                      <tbody>
+                      {sorted.map((row) => {
+                        const sent = sentimentInfo(row.sentiment);
+                        const tox = toxicityInfo(row.toxicity);
+                        return (
+                            <tr key={row.id}>
+                              <td className="mono-cell">#{row.id}</td>
+                              <td className="truncate-cell" title={row.video_id}>{row.video_title}</td>
+                              <td className="claim-cell">{row.claim_text}</td>
+                              <td><span className={`badge sentiment-${sent.cls}`}>{sent.label}</span></td>
+                              <td><span className={`badge toxicity-${tox.cls}`}>{tox.label}</span></td>
+                              <td><span className={`badge status-${row.status.toLowerCase().replace(/\s/g, "-")}`}>{row.status}</span></td>
+                              <td className="date-cell">{formatDate(row.created_at)}</td>
+                            </tr>
+                        );
+                      })}
+                      </tbody>
+                    </table>
+                  </div>
+              )}
+            </>
+        )}
 
-      {!result && !loading && !error && (
-        <div className="empty-state-box"><span className="empty-icon">🔍</span><p>Enter a channel name or ID above to view claims.</p></div>
-      )}
-    </div>
+        {!result && !loading && !error && (
+            <div className="empty-state-box"><span className="empty-icon">🔍</span><p>Enter a channel name or ID above to view claims.</p></div>
+        )}
+      </div>
   );
 }
 
@@ -482,18 +491,676 @@ function deriveStatus(claim) {
 }
 
 /* ================================================================
+   NARRATIVES SEARCH PAGE
+   ================================================================ */
+function NarrativesPage() {
+  const [searchInput, setSearchInput] = useState("");
+  const [narResults, setNarResults] = useState(null);
+  const [narLoading, setNarLoading] = useState(false);
+  const [narError, setNarError] = useState(null);
+  const [expandedNar, setExpandedNar] = useState(null);
+
+  const handleNarrativeSearch = async (input) => {
+    const query = (input || searchInput || "").trim();
+    if (!query) return;
+
+    setNarLoading(true);
+    setNarError(null);
+    setNarResults(null);
+    setSearchInput(query);
+
+    try {
+      const data = await narrativeSearch(query, 20);
+      setNarResults(data);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 400)
+          setNarError("Invalid search input. Please try a different query.");
+        else
+          setNarError("Something went wrong. Please try again later.");
+      } else {
+        setNarError("Unable to connect to the server. Is the backend running?");
+      }
+      console.error(err);
+    } finally {
+      setNarLoading(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (searchInput.trim()) handleNarrativeSearch(searchInput);
+  };
+
+  const results = narResults?.results || [];
+  const searchMethod = narResults?.search_method;
+
+  return (
+      <div className="page">
+        <div className="page-intro">
+          <h1>Narrative Search</h1>
+          <p>Search for narratives across all analyzed channels. Supports partial matches and fuzzy search — try typing part of a topic, channel name, or claim.</p>
+        </div>
+
+        {/* Search bar */}
+        <form className="search-container" onSubmit={handleSubmit}>
+          <input
+              type="text"
+              placeholder="Search narratives... e.g. &quot;AI jobs&quot;, &quot;climate&quot;, &quot;linus&quot;"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="search-input"
+              disabled={narLoading}
+          />
+          <button
+              type="submit"
+              className="search-button"
+              disabled={!searchInput.trim() || narLoading}
+          >
+            {narLoading ? "Searching..." : "Search Narratives"}
+          </button>
+        </form>
+
+        {narError && <ErrorBanner message={narError} />}
+        {narLoading && <LoadingIndicator />}
+
+        {/* Results */}
+        {narResults && !narLoading && (
+            <>
+              {/* Results summary bar */}
+              <div className="nar-results-summary">
+                <span>{results.length} narrative{results.length !== 1 ? "s" : ""} found</span>
+                {searchMethod && (
+                    <span className="nar-method-badge">
+                {searchMethod === "chroma" ? "🧠 Semantic Search" : "🔍 Fuzzy Search"}
+              </span>
+                )}
+              </div>
+
+              {results.length === 0 ? (
+                  <div className="empty-state-box">
+                    <span className="empty-icon">🧭</span>
+                    <p>No narratives found for "{searchInput}". Try a broader search term.</p>
+                  </div>
+              ) : (
+                  <div className="nar-results-list">
+                    {results.map((nar, i) => {
+                      const isExpanded = expandedNar === i;
+                      const score = nar.match_score ?? (1 - (nar.distance ?? 0));
+                      const scorePercent = Math.round(score * 100);
+                      const claims = nar.claims || [];
+                      const sent = sentimentInfo(nar.avg_sentiment);
+
+                      return (
+                          <div key={nar.narrative_id || i} className={`nar-result-card ${isExpanded ? "expanded" : ""}`}>
+                            <button className="nar-result-toggle" onClick={() => setExpandedNar(isExpanded ? null : i)}>
+                              <div className="nar-result-main">
+                                <div className="nar-result-top">
+                                  <h3>{nar.narrative_label || `Narrative #${nar.narrative_id}`}</h3>
+                                  <div className="nar-result-badges">
+                            <span className="nar-score-badge" style={{ opacity: 0.6 + score * 0.4 }}>
+                              {scorePercent}% match
+                            </span>
+                                    {nar.claim_count > 0 && (
+                                        <span className="nar-claim-badge">{nar.claim_count} claim{nar.claim_count !== 1 ? "s" : ""}</span>
+                                    )}
+                                    {nar.video_count > 0 && (
+                                        <span className="nar-video-badge">{nar.video_count} video{nar.video_count !== 1 ? "s" : ""}</span>
+                                    )}
+                                  </div>
+                                </div>
+                                {nar.description && (
+                                    <p className="nar-result-desc">{nar.description}</p>
+                                )}
+                                <div className="nar-result-meta">
+                                  {nar.avg_sentiment != null && (
+                                      <span className={`sentiment ${sent.cls}`}>
+                              {sent.cls === "positive" ? "😊" : sent.cls === "negative" ? "😟" : sent.cls === "mixed" ? "😐" : "😶"} {sent.label}
+                            </span>
+                                  )}
+                                  {nar.created_at && <span className="nar-result-date">{formatDate(nar.created_at)}</span>}
+                                </div>
+                              </div>
+                              <svg className={`sa-chevron ${isExpanded ? "open" : ""}`} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <polyline points="6 9 12 15 18 9" />
+                              </svg>
+                            </button>
+
+                            {isExpanded && claims.length > 0 && (
+                                <div className="nar-result-details">
+                                  <h4>Associated Claims</h4>
+                                  {claims.map((claim, j) => {
+                                    const claimSent = sentimentInfo(claim.sentiment);
+                                    const claimTox = toxicityInfo(claim.toxicity);
+                                    return (
+                                        <div key={claim.id || j} className="nar-claim-item">
+                                          <p className="nar-claim-text">"{claim.claim_text}"</p>
+                                          <div className="nar-claim-meta">
+                                            {claim.video_title && (
+                                                <a
+                                                    href={`https://www.youtube.com/watch?v=${claim.video_id}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="nar-claim-source"
+                                                >
+                                                  📺 {claim.video_title}
+                                                </a>
+                                            )}
+                                            <span className={`sentiment ${claimSent.cls}`}>{claimSent.label}</span>
+                                            <span className={`verification ${claimTox.cls}`}>Tox: {claimTox.label}</span>
+                                            {claim.view_count > 0 && (
+                                                <span className="nar-claim-views">{compactNumber(claim.view_count)} views</span>
+                                            )}
+                                          </div>
+                                        </div>
+                                    );
+                                  })}
+                                </div>
+                            )}
+
+                            {isExpanded && claims.length === 0 && (
+                                <div className="nar-result-details">
+                                  <p className="empty-state">No individual claims linked to this narrative yet.</p>
+                                </div>
+                            )}
+                          </div>
+                      );
+                    })}
+                  </div>
+              )}
+            </>
+        )}
+
+        {!narResults && !narLoading && !narError && (
+            <div className="nar-hero">
+              <div className="nar-hero-icon">🧭</div>
+              <h2>Explore Narratives</h2>
+              <p>Search across all narratives in the database. Try topics like "AI", "climate", or even partial channel names. Fuzzy matching handles typos and partial queries automatically.</p>
+              <div className="nar-hero-examples">
+                <span>Try:</span>
+                {["AI jobs", "climate", "tech", "health"].map((ex) => (
+                    <button
+                        key={ex}
+                        className="nar-example-btn"
+                        onClick={() => { setSearchInput(ex); handleNarrativeSearch(ex); }}
+                    >
+                      {ex}
+                    </button>
+                ))}
+              </div>
+            </div>
+        )}
+      </div>
+  );
+}
+
+/* ================================================================
+   VIDEO CLAIMS & SENTIMENT ANALYSIS PAGE
+   ================================================================ */
+const SENTIMENT_COLORS = { positive: "#16a34a", mixed: "#d97706", neutral: "#9ca3af", negative: "#dc2626" };
+
+function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading, error, onAnalyze }) {
+  const videos = result?.videos || [];
+
+  /* Flatten all claims with video context */
+  const allClaims = useMemo(() => {
+    const arr = [];
+    for (const v of videos) {
+      for (const c of v.claims || []) {
+        arr.push({
+          ...c,
+          video_title: v.title,
+          video_id: v.video_id,
+          published_at: v.published_at,
+          view_count: v.view_count,
+        });
+      }
+    }
+    return arr;
+  }, [videos]);
+
+  /* Group claims by text and count occurrences (Most Discussed) */
+  const groupedClaims = useMemo(() => {
+    const map = new Map();
+    for (const c of allClaims) {
+      const key = (c.claim_text || "").trim().toLowerCase();
+      if (!key) continue;
+      if (!map.has(key)) {
+        map.set(key, {
+          claim_text: c.claim_text,
+          count: 0,
+          sentiments: [],
+          toxicities: [],
+          sources: [],
+          narratives: new Map(),
+        });
+      }
+      const entry = map.get(key);
+      entry.count++;
+      entry.sentiments.push(parseFloat(c.sentiment) || 0);
+      entry.toxicities.push(parseFloat(c.toxicity) || 0);
+      entry.sources.push({ video_title: c.video_title, video_id: c.video_id, date: c.created_at || c.published_at });
+      for (const n of c.narratives || []) {
+        if (!entry.narratives.has(n.id)) entry.narratives.set(n.id, { ...n, count: 0 });
+        entry.narratives.get(n.id).count++;
+      }
+    }
+    return [...map.values()]
+        .map((g) => ({
+          ...g,
+          avgSentiment: g.sentiments.reduce((a, b) => a + b, 0) / g.sentiments.length,
+          avgToxicity: g.toxicities.reduce((a, b) => a + b, 0) / g.toxicities.length,
+          narratives: [...g.narratives.values()],
+        }))
+        .sort((a, b) => b.count - a.count);
+  }, [allClaims]);
+
+  /* Sentiment distribution for pie chart */
+  const sentimentDist = useMemo(() => {
+    let pos = 0, neg = 0, mix = 0, neu = 0;
+    for (const c of allClaims) {
+      const s = parseFloat(c.sentiment) || 0;
+      if (s >= 0.5) pos++;
+      else if (s >= 0.2) mix++;
+      else if (s >= -0.2) neu++;
+      else neg++;
+    }
+    return [
+      { name: "Positive", value: pos, color: SENTIMENT_COLORS.positive },
+      { name: "Mixed", value: mix, color: SENTIMENT_COLORS.mixed },
+      { name: "Neutral", value: neu, color: SENTIMENT_COLORS.neutral },
+      { name: "Negative", value: neg, color: SENTIMENT_COLORS.negative },
+    ].filter((d) => d.value > 0);
+  }, [allClaims]);
+
+  /* Narrative development data — how many claims per narrative over time */
+  const narrativeDev = useMemo(() => {
+    const narMap = new Map();
+    for (const c of allClaims) {
+      for (const n of c.narratives || []) {
+        if (!narMap.has(n.narrative_label)) narMap.set(n.narrative_label, []);
+        narMap.get(n.narrative_label).push(c);
+      }
+    }
+    return [...narMap.entries()].map(([label, claims]) => {
+      const dateCounts = {};
+      for (const c of claims) {
+        const d = (c.created_at || c.published_at || "").split("T")[0].split(" ")[0];
+        if (d) dateCounts[d] = (dateCounts[d] || 0) + 1;
+      }
+      const timeline = Object.entries(dateCounts)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, count]) => ({ date: formatDate(date), count }));
+      return { label, claimCount: claims.length, timeline };
+    }).sort((a, b) => b.claimCount - a.claimCount);
+  }, [allClaims]);
+
+  /* Expanded claim state */
+  const [expandedClaim, setExpandedClaim] = useState(null);
+  const [expandedNarrative, setExpandedNarrative] = useState(null);
+
+  /* All unique narratives with their claims, videos, and sentiment */
+  const allNarratives = useMemo(() => {
+    const map = new Map();
+    for (const c of allClaims) {
+      for (const n of c.narratives || []) {
+        if (!map.has(n.id)) {
+          map.set(n.id, {
+            ...n,
+            claims: [],
+            videoIds: new Set(),
+            sentiments: [],
+            toxicities: [],
+          });
+        }
+        const entry = map.get(n.id);
+        entry.claims.push(c);
+        entry.videoIds.add(c.video_id);
+        entry.sentiments.push(parseFloat(c.sentiment) || 0);
+        entry.toxicities.push(parseFloat(c.toxicity) || 0);
+      }
+    }
+    return [...map.values()].map((n) => ({
+      ...n,
+      claimCount: n.claims.length,
+      videoCount: n.videoIds.size,
+      avgSentiment: n.sentiments.reduce((a, b) => a + b, 0) / (n.sentiments.length || 1),
+      avgToxicity: n.toxicities.reduce((a, b) => a + b, 0) / (n.toxicities.length || 1),
+    })).sort((a, b) => b.claimCount - a.claimCount);
+  }, [allClaims]);
+
+  return (
+      <div className="page">
+        <div className="page-intro">
+          <h1>Video Claims & Sentiment Analysis</h1>
+          <p>Claims grouped by frequency with sentiment gauges, source links, and narrative development tracking.</p>
+        </div>
+
+        <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+
+        {error && <ErrorBanner message={error} />}
+        {loading && <LoadingIndicator />}
+
+        {result && !loading && (
+            <>
+              {/* Channel mini-header */}
+              {result.channel && (
+                  <div className="channel-card compact">
+                    <div className="channel-left">
+                      <div className="channel-logo small">{result.channel.name?.charAt(0).toUpperCase() || "?"}</div>
+                      <div>
+                        <h3>{result.channel.name}</h3>
+                        <p className="channel-subtitle">{compactNumber(result.channel.subscriber_count)} subscribers · {videos.length} videos analyzed</p>
+                      </div>
+                    </div>
+                  </div>
+              )}
+
+              {allClaims.length === 0 ? (
+                  <div className="empty-state-box"><span className="empty-icon">🎯</span><p>No claims found. Analyze a channel with claims data to see sentiment analysis.</p></div>
+              ) : (
+                  <>
+                    {/* === Sentiment Overview Row === */}
+                    <div className="sa-overview-row">
+                      {/* Pie Chart */}
+                      <div className="sa-card sa-pie-card">
+                        <h3>Sentiment Distribution</h3>
+                        <p className="sa-card-sub">Overall sentiment across {allClaims.length} claims</p>
+                        <div className="sa-pie-wrap">
+                          <ResponsiveContainer width="100%" height={220}>
+                            <PieChart>
+                              <Pie
+                                  data={sentimentDist}
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={55}
+                                  outerRadius={90}
+                                  paddingAngle={3}
+                                  dataKey="value"
+                              >
+                                {sentimentDist.map((entry, i) => (
+                                    <Cell key={i} fill={entry.color} />
+                                ))}
+                              </Pie>
+                              <Tooltip formatter={(val, name) => [`${val} claims`, name]} />
+                            </PieChart>
+                          </ResponsiveContainer>
+                          <div className="sa-pie-legend">
+                            {sentimentDist.map((d) => (
+                                <div key={d.name} className="sa-legend-item">
+                                  <span className="sa-legend-dot" style={{ background: d.color }} />
+                                  <span>{d.name}</span>
+                                  <strong>{d.value}</strong>
+                                </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Quick stats */}
+                      <div className="sa-card sa-stats-card">
+                        <h3>Claims Overview</h3>
+                        <p className="sa-card-sub">Key metrics from analyzed content</p>
+                        <div className="sa-quick-stats">
+                          <div className="sa-qs-item">
+                            <span className="sa-qs-value">{allClaims.length}</span>
+                            <span className="sa-qs-label">Total Claims</span>
+                          </div>
+                          <div className="sa-qs-item">
+                            <span className="sa-qs-value">{groupedClaims.length}</span>
+                            <span className="sa-qs-label">Unique Claims</span>
+                          </div>
+                          <div className="sa-qs-item">
+                            <span className="sa-qs-value">{narrativeDev.length}</span>
+                            <span className="sa-qs-label">Narratives</span>
+                          </div>
+                          <div className="sa-qs-item">
+                            <span className="sa-qs-value">{videos.length}</span>
+                            <span className="sa-qs-label">Videos</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* === Most Discussed Claims === */}
+                    <div className="sa-card">
+                      <div className="sa-card-header">
+                        <div>
+                          <h3>Most Discussed Claims</h3>
+                          <p className="sa-card-sub">Claims ranked by frequency across videos</p>
+                        </div>
+                        <div className="claims-total">{groupedClaims.length}<span>Unique Claims</span></div>
+                      </div>
+
+                      {groupedClaims.map((group, i) => {
+                        const sent = sentimentInfo(group.avgSentiment);
+                        const isExpanded = expandedClaim === i;
+
+                        return (
+                            <div key={i} className={`sa-claim-row ${isExpanded ? "expanded" : ""}`}>
+                              <button className="sa-claim-toggle" onClick={() => setExpandedClaim(isExpanded ? null : i)}>
+                                <div className="sa-claim-rank">#{i + 1}</div>
+                                <div className="sa-claim-main">
+                                  <p className="sa-claim-text">"{group.claim_text}"</p>
+                                  <div className="sa-claim-meta-row">
+                                    <span className="sa-mention-count">{group.count}× mentioned</span>
+                                    <span className={`sentiment ${sent.cls}`}>
+                              {sent.cls === "positive" ? "😊" : sent.cls === "negative" ? "😟" : sent.cls === "mixed" ? "😐" : "😶"} {sent.label}
+                            </span>
+                                    {group.narratives.length > 0 && group.narratives.map((n) => (
+                                        <span key={n.id} className="narrative-tag">{n.narrative_label}</span>
+                                    ))}
+                                  </div>
+                                </div>
+                                <svg className={`sa-chevron ${isExpanded ? "open" : ""}`} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <polyline points="6 9 12 15 18 9" />
+                                </svg>
+                              </button>
+
+                              {isExpanded && (
+                                  <div className="sa-claim-details">
+                                    {/* Sentiment meter */}
+                                    <div className="sa-meter-section">
+                                      <div className="sa-meter">
+                                        <span className="sa-meter-label">Sentiment</span>
+                                        <div className="sa-meter-track">
+                                          <div className={`sa-meter-fill sentiment-fill-${sent.cls}`} style={{ width: `${clamp(group.avgSentiment * 100, 0, 100)}%` }} />
+                                        </div>
+                                        <span className="sa-meter-value">{(group.avgSentiment * 100).toFixed(0)}%</span>
+                                      </div>
+                                      <div className="sa-meter">
+                                        <span className="sa-meter-label">Toxicity</span>
+                                        <div className="sa-meter-track">
+                                          <div className={`sa-meter-fill toxicity-fill-${toxicityInfo(group.avgToxicity).cls}`} style={{ width: `${clamp(group.avgToxicity * 100, 0, 100)}%` }} />
+                                        </div>
+                                        <span className="sa-meter-value">{(group.avgToxicity * 100).toFixed(0)}%</span>
+                                      </div>
+                                    </div>
+
+                                    {/* Source videos */}
+                                    <div className="sa-sources">
+                                      <h4>Source Videos</h4>
+                                      {group.sources.map((src, j) => (
+                                          <div key={j} className="sa-source-item">
+                                            <span className="sa-source-title">{src.video_title}</span>
+                                            <span className="sa-source-date">{formatDate(src.date)}</span>
+                                            <a
+                                                href={`https://www.youtube.com/watch?v=${src.video_id}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="sa-source-link"
+                                            >
+                                              Watch ↗
+                                            </a>
+                                          </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                              )}
+                            </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* === Narrative Development === */}
+                    {narrativeDev.length > 0 && (
+                        <div className="sa-card">
+                          <div className="sa-card-header">
+                            <div>
+                              <h3>Narrative Development</h3>
+                              <p className="sa-card-sub">How claims are developing into narratives over time</p>
+                            </div>
+                          </div>
+
+                          {narrativeDev.map((nar, i) => (
+                              <div key={i} className="sa-narrative-dev-item">
+                                <div className="sa-nar-dev-header">
+                                  <h4>{nar.label}</h4>
+                                  <span className="sa-nar-dev-count">{nar.claimCount} claim{nar.claimCount !== 1 ? "s" : ""}</span>
+                                </div>
+
+                                {nar.timeline.length > 1 ? (
+                                    <ResponsiveContainer width="100%" height={160}>
+                                      <BarChart data={nar.timeline}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                                        <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                                        <Tooltip />
+                                        <Bar dataKey="count" fill="#7c3aed" radius={[4, 4, 0, 0]} />
+                                      </BarChart>
+                                    </ResponsiveContainer>
+                                ) : (
+                                    <div className="sa-nar-dev-single">
+                                      <span>First appeared: {nar.timeline[0]?.date || "—"}</span>
+                                      <div className="prominence-bar">
+                                        <div className="prominence-fill" style={{ width: `${Math.min(100, nar.claimCount * 20)}%` }} />
+                                      </div>
+                                    </div>
+                                )}
+                              </div>
+                          ))}
+                        </div>
+                    )}
+
+                    {/* === Narratives Summary === */}
+                    {allNarratives.length > 0 && (
+                        <div className="sa-card">
+                          <div className="sa-card-header">
+                            <div>
+                              <h3>Narratives Overview</h3>
+                              <p className="sa-card-sub">All narratives detected across this channel's content with linked claims and source videos</p>
+                            </div>
+                            <div className="claims-total">{allNarratives.length}<span>Narratives</span></div>
+                          </div>
+
+                          {allNarratives.map((nar, i) => {
+                            const narSent = sentimentInfo(nar.avgSentiment);
+                            const narTox = toxicityInfo(nar.avgToxicity);
+                            const isExpNar = expandedNarrative === i;
+                            const prominence = Math.min(100, nar.claimCount * 20);
+                            const level = prominence >= 60 ? "High" : prominence >= 30 ? "Medium" : "Low";
+
+                            return (
+                                <div key={nar.id || i} className={`sa-nar-summary-item ${isExpNar ? "expanded" : ""}`}>
+                                  <button className="sa-nar-summary-toggle" onClick={() => setExpandedNarrative(isExpNar ? null : i)}>
+                                    <div className="sa-nar-summary-main">
+                                      <div className="sa-nar-summary-top">
+                                        <h4>{nar.narrative_label || `Narrative #${nar.id}`}</h4>
+                                        <div className="sa-nar-summary-badges">
+                                          <span className={`narrative-badge ${level.toLowerCase()}`}>{level}</span>
+                                          <span className="nar-claim-badge">{nar.claimCount} claim{nar.claimCount !== 1 ? "s" : ""}</span>
+                                          <span className="nar-video-badge">{nar.videoCount} video{nar.videoCount !== 1 ? "s" : ""}</span>
+                                          <span className={`sentiment ${narSent.cls}`}>
+                                  {narSent.cls === "positive" ? "😊" : narSent.cls === "negative" ? "😟" : narSent.cls === "mixed" ? "😐" : "😶"} {narSent.label}
+                                </span>
+                                        </div>
+                                      </div>
+                                      {nar.description && <p className="sa-nar-summary-desc">{nar.description}</p>}
+                                      <div className="prominence-bar" style={{ marginTop: 10 }}>
+                                        <div className="prominence-fill" style={{ width: `${prominence}%` }} />
+                                      </div>
+                                    </div>
+                                    <svg className={`sa-chevron ${isExpNar ? "open" : ""}`} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <polyline points="6 9 12 15 18 9" />
+                                    </svg>
+                                  </button>
+
+                                  {isExpNar && (
+                                      <div className="sa-nar-summary-details">
+                                        {/* Sentiment & toxicity meters */}
+                                        <div className="sa-meter-section">
+                                          <div className="sa-meter">
+                                            <span className="sa-meter-label">Sentiment</span>
+                                            <div className="sa-meter-track">
+                                              <div className={`sa-meter-fill sentiment-fill-${narSent.cls}`} style={{ width: `${clamp(nar.avgSentiment * 100, 0, 100)}%` }} />
+                                            </div>
+                                            <span className="sa-meter-value">{(nar.avgSentiment * 100).toFixed(0)}%</span>
+                                          </div>
+                                          <div className="sa-meter">
+                                            <span className="sa-meter-label">Toxicity</span>
+                                            <div className="sa-meter-track">
+                                              <div className={`sa-meter-fill toxicity-fill-${narTox.cls}`} style={{ width: `${clamp(nar.avgToxicity * 100, 0, 100)}%` }} />
+                                            </div>
+                                            <span className="sa-meter-value">{(nar.avgToxicity * 100).toFixed(0)}%</span>
+                                          </div>
+                                        </div>
+
+                                        {/* Claims in this narrative */}
+                                        <div className="sa-sources">
+                                          <h4>Claims in this Narrative</h4>
+                                          {nar.claims.map((claim, j) => {
+                                            const cSent = sentimentInfo(claim.sentiment);
+                                            return (
+                                                <div key={claim.id || j} className="sa-source-item" style={{ flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
+                                                  <p style={{ fontWeight: 500, fontSize: "0.9rem", margin: 0 }}>"{claim.claim_text}"</p>
+                                                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                                                    <a
+                                                        href={`https://www.youtube.com/watch?v=${claim.video_id}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="sa-source-link"
+                                                    >
+                                                      📺 {claim.video_title}
+                                                    </a>
+                                                    <span className={`sentiment ${cSent.cls}`} style={{ fontSize: "0.72rem" }}>{cSent.label}</span>
+                                                    {claim.created_at && <span className="sa-source-date">{formatDate(claim.created_at)}</span>}
+                                                  </div>
+                                                </div>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                  )}
+                                </div>
+                            );
+                          })}
+                        </div>
+                    )}
+                  </>
+              )}
+            </>
+        )}
+
+        {!result && !loading && !error && (
+            <div className="empty-state-box"><span className="empty-icon">🎯</span><p>Enter a channel name or ID to analyze video claims and sentiment.</p></div>
+        )}
+      </div>
+  );
+}
+
+/* ================================================================
    PLACEHOLDER PAGE
    ================================================================ */
 function PlaceholderPage({ title, icon, desc }) {
   return (
-    <div className="page placeholder-page">
-      <div className="placeholder-content">
-        <span className="placeholder-icon">{icon}</span>
-        <h1>{title}</h1>
-        <p>{desc}</p>
-        <span className="coming-soon-badge">Coming Soon</span>
+      <div className="page placeholder-page">
+        <div className="placeholder-content">
+          <span className="placeholder-icon">{icon}</span>
+          <h1>{title}</h1>
+          <p>{desc}</p>
+          <span className="coming-soon-badge">Coming Soon</span>
+        </div>
       </div>
-    </div>
   );
 }
 
@@ -504,19 +1171,19 @@ function PlaceholderPage({ title, icon, desc }) {
 function SearchBar({ value, onChange, onSubmit, loading }) {
   const handleSubmit = (e) => { e.preventDefault(); if (value.trim()) onSubmit(); };
   return (
-    <form className="search-container" onSubmit={handleSubmit}>
-      <input
-        type="text"
-        placeholder="Enter YouTube channel name, ID, or URL..."
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="search-input"
-        disabled={loading}
-      />
-      <button type="submit" className="search-button" disabled={!value.trim() || loading}>
-        {loading ? "Processing..." : "Analyze"}
-      </button>
-    </form>
+      <form className="search-container" onSubmit={handleSubmit}>
+        <input
+            type="text"
+            placeholder="Enter YouTube channel name, ID, or URL..."
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className="search-input"
+            disabled={loading}
+        />
+        <button type="submit" className="search-button" disabled={!value.trim() || loading}>
+          {loading ? "Processing..." : "Analyze"}
+        </button>
+      </form>
   );
 }
 
@@ -530,29 +1197,29 @@ function LoadingIndicator() {
 
 function HeroSection() {
   return (
-    <div className="hero-info">
-      <p className="powered-text">Powered by advanced AI to detect claims, narratives, and brand risk factors</p>
-      <div className="logo-placeholder" />
-      <h2 className="hero-title">Analyze YouTube Channel Risk</h2>
-      <p className="hero-subtext">Enter a YouTube channel name to assess brand safety risks, analyze claims, narratives, and trending topics.</p>
-      <div className="features-grid">
-        <div className="feature-card">
-          <div className="feature-icon warning">⚠</div>
-          <h3>Claims Analysis</h3>
-          <p>Identify specific factual statements and opinions</p>
-        </div>
-        <div className="feature-card">
-          <div className="feature-icon trend">🧭</div>
-          <h3>Narrative Mapping</h3>
-          <p>Discover high-level themes and topics</p>
-        </div>
-        <div className="feature-card">
-          <div className="feature-icon chart">📈</div>
-          <h3>Trend Detection</h3>
-          <p>Track temporal patterns and discussion peaks</p>
+      <div className="hero-info">
+        <p className="powered-text">Powered by advanced AI to detect claims, narratives, and brand risk factors</p>
+        <div className="logo-placeholder" />
+        <h2 className="hero-title">Analyze YouTube Channel Risk</h2>
+        <p className="hero-subtext">Enter a YouTube channel name to assess brand safety risks, analyze claims, narratives, and trending topics.</p>
+        <div className="features-grid">
+          <div className="feature-card">
+            <div className="feature-icon warning">⚠</div>
+            <h3>Claims Analysis</h3>
+            <p>Identify specific factual statements and opinions</p>
+          </div>
+          <div className="feature-card">
+            <div className="feature-icon trend">🧭</div>
+            <h3>Narrative Mapping</h3>
+            <p>Discover high-level themes and topics</p>
+          </div>
+          <div className="feature-card">
+            <div className="feature-icon chart">📈</div>
+            <h3>Trend Detection</h3>
+            <p>Track temporal patterns and discussion peaks</p>
+          </div>
         </div>
       </div>
-    </div>
   );
 }
 
@@ -564,22 +1231,22 @@ function ClaimItem({ claim }) {
   const sent = sentimentInfo(claim.sentiment);
   const tox = toxicityInfo(claim.toxicity);
   return (
-    <div className="claim-item">
-      <p className="claim-text">"{claim.claim_text}"</p>
-      <div className="claim-meta">
-        {claim.video_title && <span>{claim.video_title}</span>}
-        {claim.created_at && <><span> · </span><span>{formatDate(claim.created_at)}</span></>}
-      </div>
-      <div className="claim-badges">
-        <span className={`sentiment ${sent.cls}`}>{sent.label}</span>
-        <span className={`verification ${tox.cls}`}>Toxicity: {tox.label}</span>
-      </div>
-      {claim.narratives && claim.narratives.length > 0 && (
-        <div className="claim-narrative-tags">
-          {claim.narratives.map((n) => <span key={n.id} className="narrative-tag">{n.narrative_label}</span>)}
+      <div className="claim-item">
+        <p className="claim-text">"{claim.claim_text}"</p>
+        <div className="claim-meta">
+          {claim.video_title && <span>{claim.video_title}</span>}
+          {claim.created_at && <><span> · </span><span>{formatDate(claim.created_at)}</span></>}
         </div>
-      )}
-    </div>
+        <div className="claim-badges">
+          <span className={`sentiment ${sent.cls}`}>{sent.label}</span>
+          <span className={`verification ${tox.cls}`}>Toxicity: {tox.label}</span>
+        </div>
+        {claim.narratives && claim.narratives.length > 0 && (
+            <div className="claim-narrative-tags">
+              {claim.narratives.map((n) => <span key={n.id} className="narrative-tag">{n.narrative_label}</span>)}
+            </div>
+        )}
+      </div>
   );
 }
 
@@ -587,18 +1254,18 @@ function NarrativeItem({ narrative }) {
   const prominence = Math.min(100, (narrative.claimCount || 0) * 25);
   const level = prominence >= 60 ? "High" : prominence >= 30 ? "Medium" : "Low";
   return (
-    <div className="narrative-item">
-      <div className="narrative-header-row">
-        <h4>{narrative.narrative_label}</h4>
-        <div className={`narrative-badge ${level.toLowerCase()}`}>{level}</div>
+      <div className="narrative-item">
+        <div className="narrative-header-row">
+          <h4>{narrative.narrative_label}</h4>
+          <div className={`narrative-badge ${level.toLowerCase()}`}>{level}</div>
+        </div>
+        <p className="narrative-description">{narrative.description || "No description available."}</p>
+        <div className="narrative-meta">
+          {narrative.claimCount} claim{narrative.claimCount !== 1 ? "s" : ""} · {narrative.videoCount} video{narrative.videoCount !== 1 ? "s" : ""}
+        </div>
+        <div className="prominence-bar">
+          <div className="prominence-fill" style={{ width: `${prominence}%` }} />
+        </div>
       </div>
-      <p className="narrative-description">{narrative.description || "No description available."}</p>
-      <div className="narrative-meta">
-        {narrative.claimCount} claim{narrative.claimCount !== 1 ? "s" : ""} · {narrative.videoCount} video{narrative.videoCount !== 1 ? "s" : ""}
-      </div>
-      <div className="prominence-bar">
-        <div className="prominence-fill" style={{ width: `${prominence}%` }} />
-      </div>
-    </div>
   );
 }
