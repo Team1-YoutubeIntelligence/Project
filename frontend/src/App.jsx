@@ -356,6 +356,28 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
                     </ResponsiveContainer>
                   </div>
               )}
+
+              {/* Audience Comments by Video */}
+              {videos.some(v => v.comments && v.comments.length > 0) && (
+                  <div className="claims-card">
+                    <div className="claims-header">
+                      <div><h3>Audience Insights</h3><p>Top comments and sentiment from viewers</p></div>
+                      <div className="claims-total">
+                        {videos.reduce((s, v) => s + (v.comments?.length || 0), 0)}
+                        <span>Comments</span>
+                      </div>
+                    </div>
+                    {videos.filter(v => v.comments && v.comments.length > 0).map((v) => (
+                        <div key={v.video_id} className="cmt-video-group">
+                          <div className="cmt-video-label">
+                            <span className="cmt-video-title">{v.title}</span>
+                            <span className="cmt-video-views">{compactNumber(v.view_count)} views</span>
+                          </div>
+                          <CommentPanel comments={v.comments} commentSentiment={v.comment_sentiment} />
+                        </div>
+                    ))}
+                  </div>
+              )}
             </div>
         )}
       </div>
@@ -942,6 +964,14 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
                             <span className="sa-qs-value">{videos.length}</span>
                             <span className="sa-qs-label">Videos</span>
                           </div>
+                          <div className="sa-qs-item">
+                            <span className="sa-qs-value">{videos.reduce((s, v) => s + (v.comments?.length || 0), 0)}</span>
+                            <span className="sa-qs-label">Comments</span>
+                          </div>
+                          <div className="sa-qs-item">
+                            <span className="sa-qs-value">{videos.filter(v => v.comment_sentiment?.brand_safety_flags > 0).length}</span>
+                            <span className="sa-qs-label">🚩 Flagged Videos</span>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1160,6 +1190,32 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
                           })}
                         </div>
                     )}
+
+                    {/* === Audience Comments by Video === */}
+                    {videos.some(v => v.comments && v.comments.length > 0) && (
+                        <div className="sa-card">
+                          <div className="sa-card-header">
+                            <div>
+                              <h3>Audience Comments</h3>
+                              <p className="sa-card-sub">Top viewer comments per video with sentiment scoring — expand to see how audience reaction aligns with claims</p>
+                            </div>
+                            <div className="claims-total">
+                              {videos.reduce((s, v) => s + (v.comments?.length || 0), 0)}
+                              <span>Comments</span>
+                            </div>
+                          </div>
+
+                          {videos.filter(v => v.comments && v.comments.length > 0).map((v) => (
+                              <div key={v.video_id} className="cmt-video-group">
+                                <div className="cmt-video-label">
+                                  <span className="cmt-video-title">{v.title}</span>
+                                  <span className="cmt-video-views">{compactNumber(v.view_count)} views</span>
+                                </div>
+                                <CommentPanel comments={v.comments} commentSentiment={v.comment_sentiment} />
+                              </div>
+                          ))}
+                        </div>
+                    )}
                   </>
               )}
             </>
@@ -1290,6 +1346,179 @@ function NarrativeItem({ narrative }) {
         <div className="prominence-bar">
           <div className="prominence-fill" style={{ width: `${prominence}%` }} />
         </div>
+      </div>
+  );
+}
+
+/* ================================================================
+   COMMENT COMPONENTS
+   ================================================================ */
+
+/**
+ * Collapsible comment panel — shows top comments for a video with sentiment indicators.
+ * Designed to be nested inside video cards without cluttering the layout.
+ */
+function CommentPanel({ comments, commentSentiment }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  if (!comments || comments.length === 0) return null;
+
+  const flaggedCount = comments.filter(c => c.brand_safety_flag).length;
+
+  return (
+      <div className="cmt-panel">
+        <button className="cmt-toggle" onClick={() => setIsOpen(!isOpen)}>
+          <div className="cmt-toggle-left">
+            <span className="cmt-toggle-icon">💬</span>
+            <span className="cmt-toggle-label">
+            Audience Comments
+            <span className="cmt-toggle-count">{comments.length}</span>
+          </span>
+            {flaggedCount > 0 && (
+                <span className="cmt-flag-badge">🚩 {flaggedCount} flagged</span>
+            )}
+          </div>
+          {commentSentiment && (
+              <CommentSentimentMini data={commentSentiment} />
+          )}
+          <svg className={`cmt-chevron ${isOpen ? "open" : ""}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        {isOpen && (
+            <div className="cmt-body">
+              {/* Aggregate sentiment bar if available */}
+              {commentSentiment && (
+                  <CommentSentimentBar data={commentSentiment} />
+              )}
+
+              {/* Comment list */}
+              <div className="cmt-list">
+                {comments.map((c, i) => (
+                    <CommentBubble key={i} comment={c} />
+                ))}
+              </div>
+            </div>
+        )}
+      </div>
+  );
+}
+
+/** Mini sentiment indicator shown in the collapsed comment toggle */
+function CommentSentimentMini({ data }) {
+  if (!data || !data.analyzed_comments) return null;
+
+  const mainLabel =
+      data.positive_pct >= data.negative_pct && data.positive_pct >= data.neutral_pct ? "positive"
+          : data.negative_pct >= data.positive_pct && data.negative_pct >= data.neutral_pct ? "negative"
+              : "neutral";
+
+  const emoji = mainLabel === "positive" ? "😊" : mainLabel === "negative" ? "😟" : "😐";
+
+  return (
+      <span className={`cmt-mini-sent ${mainLabel}`}>
+      {emoji} {Math.round(data.positive_pct)}% positive
+    </span>
+  );
+}
+
+/** Expanded sentiment breakdown bar with distribution */
+function CommentSentimentBar({ data }) {
+  const total = data.analyzed_comments || 0;
+  if (total === 0) return null;
+
+  const segments = [
+    { label: "Positive", pct: data.positive_pct || 0, cls: "positive" },
+    { label: "Neutral", pct: data.neutral_pct || 0, cls: "neutral" },
+    { label: "Mixed", pct: data.mixed_pct || 0, cls: "mixed" },
+    { label: "Negative", pct: data.negative_pct || 0, cls: "negative" },
+  ].filter(s => s.pct > 0);
+
+  return (
+      <div className="cmt-sent-bar-section">
+        <div className="cmt-sent-bar-header">
+          <span className="cmt-sent-bar-title">Comment Sentiment</span>
+          <span className="cmt-sent-bar-analyzed">{total} analyzed</span>
+        </div>
+
+        {/* Stacked bar */}
+        <div className="cmt-sent-stacked">
+          {segments.map(s => (
+              <div
+                  key={s.cls}
+                  className={`cmt-sent-segment ${s.cls}`}
+                  style={{ width: `${s.pct}%` }}
+                  title={`${s.label}: ${Math.round(s.pct)}%`}
+              />
+          ))}
+        </div>
+
+        {/* Legend */}
+        <div className="cmt-sent-legend">
+          {segments.map(s => (
+              <div key={s.cls} className="cmt-sent-legend-item">
+                <span className={`cmt-sent-dot ${s.cls}`} />
+                <span>{s.label}</span>
+                <strong>{Math.round(s.pct)}%</strong>
+              </div>
+          ))}
+        </div>
+
+        {/* Toxicity & brand safety row */}
+        <div className="cmt-sent-metrics">
+          {data.avg_toxicity != null && (
+              <div className="cmt-metric">
+                <span className="cmt-metric-label">Avg Toxicity</span>
+                <div className="cmt-metric-bar">
+                  <div className={`cmt-metric-fill ${data.avg_toxicity > 0.3 ? "warn" : "safe"}`} style={{ width: `${clamp(data.avg_toxicity * 100)}%` }} />
+                </div>
+                <span className="cmt-metric-val">{(data.avg_toxicity * 100).toFixed(0)}%</span>
+              </div>
+          )}
+          {data.brand_safety_flags > 0 && (
+              <div className="cmt-metric">
+                <span className="cmt-metric-label">🚩 Brand Safety Flags</span>
+                <strong className="cmt-metric-flag-count">{data.brand_safety_flags}</strong>
+              </div>
+          )}
+        </div>
+      </div>
+  );
+}
+
+/** Individual comment bubble */
+function CommentBubble({ comment }) {
+  const sent = comment.sentiment_label;
+  const sentCls = sent === "positive" ? "positive" : sent === "negative" ? "negative" : sent === "mixed" ? "mixed" : "neutral";
+  const sentEmoji = sentCls === "positive" ? "😊" : sentCls === "negative" ? "😟" : sentCls === "mixed" ? "😐" : "😶";
+
+  return (
+      <div className={`cmt-bubble ${comment.brand_safety_flag ? "flagged" : ""}`}>
+        <div className="cmt-bubble-header">
+          <span className="cmt-author">{comment.author_name || "Anonymous"}</span>
+          <div className="cmt-bubble-right">
+            {comment.like_count > 0 && (
+                <span className="cmt-likes">👍 {compactNumber(comment.like_count)}</span>
+            )}
+            {sent && (
+                <span className={`cmt-sent-pill ${sentCls}`}>{sentEmoji} {sent}</span>
+            )}
+          </div>
+        </div>
+        <p className="cmt-text">{comment.comment_text}</p>
+        {comment.brand_safety_flag === 1 && (
+            <span className="cmt-flag-tag">🚩 Brand safety concern</span>
+        )}
+        {comment.toxicity_score != null && comment.toxicity_score > 0.3 && (
+            <div className="cmt-tox-bar">
+              <span className="cmt-tox-label">Toxicity</span>
+              <div className="cmt-tox-track">
+                <div className="cmt-tox-fill" style={{ width: `${clamp(comment.toxicity_score * 100)}%` }} />
+              </div>
+              <span className="cmt-tox-val">{(comment.toxicity_score * 100).toFixed(0)}%</span>
+            </div>
+        )}
       </div>
   );
 }
