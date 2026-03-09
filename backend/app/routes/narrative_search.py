@@ -219,31 +219,90 @@ def narrative_search():
                 logger.warning(f"ChromaDB query failed, falling back to fuzzy: {e}")
 
         # If ChromaDB returned results, enrich them with SQLite data
+        # NOTE: ChromaDB stores claim embeddings, so IDs are claim IDs.
+        # We resolve claim → narrative via claim_narrative_map.
         if chroma_results and chroma_results.get("ids") and len(chroma_results["ids"][0]) > 0:
-            formatted = []
             conn = get_db()
             try:
                 cur = conn.cursor()
+
+                # Collect all unique narratives found through claims
+                seen_narratives = {}  # narrative_id -> {narrative data + claims + score}
+
                 for i in range(len(chroma_results["ids"][0])):
-                    entry = {
-                        "narrative_id": chroma_results["ids"][0][i],
-                        "distance": round(chroma_results["distances"][0][i], 6),
-                        "match_score": round(1.0 - min(chroma_results["distances"][0][i], 1.0), 4),
-                        "metadata": chroma_results["metadatas"][0][i] if chroma_results.get("metadatas") else {},
-                    }
+                    claim_id = chroma_results["ids"][0][i]
+                    distance = chroma_results["distances"][0][i]
+                    match_score = round(1.0 - min(distance, 1.0), 4)
 
-                    # Try to enrich with SQLite narrative data
-                    nar_id = entry["narrative_id"]
-                    if nar_id and str(nar_id).isdigit():
-                        cur.execute("SELECT * FROM narratives WHERE id = ?", (int(nar_id),))
-                        nar_row = cur.fetchone()
-                        if nar_row:
-                            nar = dict(nar_row)
-                            entry["narrative_label"] = nar.get("narrative_label", "")
-                            entry["description"] = nar.get("description", "")
-                            entry["created_at"] = nar.get("created_at", "")
+                    if not claim_id or not str(claim_id).isdigit():
+                        continue
 
-                    formatted.append(entry)
+                    # Find narratives linked to this claim
+                    cur.execute("""
+                                SELECT n.id, n.narrative_label, n.description, n.claims_involved, n.created_at
+                                FROM narratives n
+                                         JOIN claim_narrative_map cnm ON n.id = cnm.narrative_id
+                                WHERE cnm.claim_id = ?
+                                """, (int(claim_id),))
+                    nar_rows = cur.fetchall()
+
+                    # Get claim details
+                    cur.execute("""
+                                SELECT c.id, c.claim_text, c.sentiment, c.toxicity, c.timestamp,
+                                       v.title as video_title, v.video_id, v.view_count
+                                FROM claims c
+                                         LEFT JOIN videos v ON c.video_id = v.video_id
+                                WHERE c.id = ?
+                                """, (int(claim_id),))
+                    claim_row = cur.fetchone()
+                    claim_detail = None
+                    if claim_row:
+                        cd = dict(claim_row)
+                        cd["sentiment"] = float(cd.get("sentiment") or 0)
+                        cd["toxicity"] = float(cd.get("toxicity") or 0)
+                        cd["view_count"] = int(cd.get("view_count") or 0)
+                        claim_detail = cd
+
+                    for nar_row in nar_rows:
+                        nar = dict(nar_row)
+                        nar_id = nar["id"]
+
+                        if nar_id not in seen_narratives:
+                            # Get full claim and video counts
+                            cur.execute("""
+                                        SELECT COUNT(DISTINCT cnm.claim_id) as claim_count,
+                                               COUNT(DISTINCT c.video_id) as video_count,
+                                               AVG(c.sentiment) as avg_sentiment,
+                                               AVG(c.toxicity) as avg_toxicity
+                                        FROM claim_narrative_map cnm
+                                                 JOIN claims c ON cnm.claim_id = c.id
+                                        WHERE cnm.narrative_id = ?
+                                        """, (nar_id,))
+                            stats = dict(cur.fetchone())
+
+                            seen_narratives[nar_id] = {
+                                "narrative_id": nar_id,
+                                "narrative_label": nar.get("narrative_label", ""),
+                                "description": nar.get("description", ""),
+                                "claims_involved": nar.get("claims_involved", 0),
+                                "created_at": nar.get("created_at", ""),
+                                "match_score": match_score,
+                                "claim_count": stats.get("claim_count", 0),
+                                "video_count": stats.get("video_count", 0),
+                                "avg_sentiment": round(float(stats.get("avg_sentiment") or 0), 4),
+                                "avg_toxicity": round(float(stats.get("avg_toxicity") or 0), 4),
+                                "claims": [],
+                            }
+                        else:
+                            # Keep the best (highest) match score
+                            if match_score > seen_narratives[nar_id]["match_score"]:
+                                seen_narratives[nar_id]["match_score"] = match_score
+
+                        if claim_detail and claim_detail not in seen_narratives[nar_id]["claims"]:
+                            seen_narratives[nar_id]["claims"].append(claim_detail)
+
+                formatted = sorted(seen_narratives.values(), key=lambda x: x["match_score"], reverse=True)[:limit]
+
             finally:
                 conn.close()
 
