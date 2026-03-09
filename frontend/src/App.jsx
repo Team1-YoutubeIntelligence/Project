@@ -491,6 +491,30 @@ function deriveStatus(claim) {
 }
 
 /* ================================================================
+   HIGHLIGHT TEXT HELPER
+   ================================================================ */
+function HighlightText({ text, query }) {
+  if (!query || !text) return <>{text}</>;
+  const terms = query.trim().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return <>{text}</>;
+  // Build regex matching any of the search terms (case-insensitive)
+  const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const regex = new RegExp(`(${escaped.join("|")})`, "gi");
+  const parts = text.split(regex);
+  return (
+      <>
+        {parts.map((part, i) =>
+            regex.test(part) ? (
+                <mark key={i} className="search-highlight">{part}</mark>
+            ) : (
+                <span key={i}>{part}</span>
+            )
+        )}
+      </>
+  );
+}
+
+/* ================================================================
    NARRATIVES SEARCH PAGE
    ================================================================ */
 function NarrativesPage() {
@@ -596,7 +620,7 @@ function NarrativesPage() {
                             <button className="nar-result-toggle" onClick={() => setExpandedNar(isExpanded ? null : i)}>
                               <div className="nar-result-main">
                                 <div className="nar-result-top">
-                                  <h3>{nar.narrative_label || `Narrative #${nar.narrative_id}`}</h3>
+                                  <h3><HighlightText text={nar.narrative_label || `Narrative #${nar.narrative_id}`} query={searchInput} /></h3>
                                   <div className="nar-result-badges">
                             <span className="nar-score-badge" style={{ opacity: 0.6 + score * 0.4 }}>
                               {scorePercent}% match
@@ -610,7 +634,7 @@ function NarrativesPage() {
                                   </div>
                                 </div>
                                 {nar.description && (
-                                    <p className="nar-result-desc">{nar.description}</p>
+                                    <p className="nar-result-desc"><HighlightText text={nar.description} query={searchInput} /></p>
                                 )}
                                 <div className="nar-result-meta">
                                   {nar.avg_sentiment != null && (
@@ -634,7 +658,7 @@ function NarrativesPage() {
                                     const claimTox = toxicityInfo(claim.toxicity);
                                     return (
                                         <div key={claim.id || j} className="nar-claim-item">
-                                          <p className="nar-claim-text">"{claim.claim_text}"</p>
+                                          <p className="nar-claim-text">"<HighlightText text={claim.claim_text} query={searchInput} />"</p>
                                           <div className="nar-claim-meta">
                                             {claim.video_title && (
                                                 <a
@@ -643,7 +667,7 @@ function NarrativesPage() {
                                                     rel="noopener noreferrer"
                                                     className="nar-claim-source"
                                                 >
-                                                  📺 {claim.video_title}
+                                                  📺 <HighlightText text={claim.video_title} query={searchInput} />
                                                 </a>
                                             )}
                                             <span className={`sentiment ${claimSent.cls}`}>{claimSent.label}</span>
