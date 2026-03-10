@@ -19,7 +19,7 @@ async function handleResponse(response) {
 
   if (!response.ok) {
     const message =
-      data?.error || `Request failed with status ${response.status}`;
+        data?.error || `Request failed with status ${response.status}`;
     throw new ApiError(message, response.status, data?.detail);
   }
 
@@ -68,6 +68,17 @@ export async function fetchNarratives() {
 /** GET /api/health */
 export async function checkHealth() {
   const response = await fetch(`${API_BASE}/health`);
+  return handleResponse(response);
+}
+
+/** POST /api/query/narrative_search */
+export async function narrativeSearch(queryText, limit = 10) {
+  const response = await fetch(`${API_BASE}/query/narrative_search`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query_text: queryText, limit }),
+  });
+
   return handleResponse(response);
 }
 

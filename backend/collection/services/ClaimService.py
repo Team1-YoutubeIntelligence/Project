@@ -10,26 +10,63 @@ from app.api.GroqInterface import GroqInterface
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
 CLAIM_EXTRACTION_PROMPT = """
-You are a brand safety analyst. From the transcript, extract claims that fall into either of the following two categories:
+You are a brand safety analyst. Extract ONLY statements that are genuine claims — assertions that take a clear position, express a strong opinion, or make a debatable factual assertion.
 
-**Category 1 — Brand & Product Claims**
-Subjective statements that are risky, controversial, or strong opinions about products, brands, or companies.
-- EXTRACT: Strong opinions (e.g., "I hate this brand"), controversial statements (e.g., "This company is problematic"), and subjective assessments (e.g., "This product destroyed the competition").
-- Always include the brand or product name in the claim based on context if possible.
+**What IS a claim (EXTRACT these):**
+- Strong subjective opinions: "McAfee is the worst antivirus ever made"
+- Controversial assertions: "AI will replace 80% of jobs by 2030"  
+- Accusations or allegations: "This company is scamming its customers"
+- Political/ideological positions: "The government is destroying the middle class"
+- Comparative judgments with clear bias: "Apple is overpriced garbage compared to Samsung"
+- Predictions framed as fact: "Quantum computing will break all encryption within 5 years"
+- Endorsements with strong language: "ThreatLocker is the only security tool worth using"
 
-**Category 2 — Political & Divisive Claims**
-Statements expressing political opinions, ideological stances, or views likely to be socially divisive.
-- EXTRACT: Opinions on political parties, politicians, or governments (e.g., "The current administration is destroying the economy"), statements on divisive social topics (e.g., "Immigration is ruining this country"), and ideological assertions (e.g., "Capitalism is inherently corrupt").
-- Include the subject being discussed (person, party, policy, country) in the claim.
+**What is NOT a claim (DO NOT EXTRACT these):**
+- Descriptive observations: "Corsair's IQ required a reboot" (just describing what happened)
+- Feature descriptions: "The learning mode comes in" (describing a product feature)
+- Neutral narration: "MSI prompts us for their driver installer" (describing a process)
+- Vague references: "Looking at you, Norton" (no actual assertion made)
+- Product actions: "Armory Crate popped up offering features" (describing behavior)
+- Conversational filler: "Let's take a look at this"
+- Sponsored disclosures and ad reads
+- Simple factual statements with no opinion attached
+- Sentence fragments that don't express a complete opinion
 
-**For both categories:**
-- IGNORE: Greetings, conversational filler, neutral objective facts, rhetorical questions, and sponsored disclosures.
-- Preserve the speaker's original wording as closely as possible — do not paraphrase.
+**Key test:** If someone could disagree with the statement or if it would concern a brand's PR team, it's a claim. If it's just describing what a product does or what happened, it is NOT a claim.
 
-Return ONLY a valid JSON array of strings. Do not include any explanation or markdown.
+**Quality over quantity.** Return fewer, higher-quality claims rather than extracting everything. Aim for 3-8 claims per transcript. If the transcript has no genuine claims, return an empty array [].
 
-Example:
-["I hate Nike's new campaign.", "This company is misleading its customers.", "The current government is completely out of touch with ordinary people.", "Immigration is destroying the fabric of our society."]
+**Scoring Rules:**
+
+For each claim, provide a sentiment score and a toxicity score.
+
+**Sentiment** (float -1.0 to 1.0):
+- -1.0 = extremely negative, hostile, condemning
+- 0.0 = neutral, factual, balanced
+- 1.0 = extremely positive, praising, endorsing
+- Weight heavily: emotional adjectives (terrible, amazing, disgusting), absolutes (always, never, every), and personal attacks or endorsements.
+
+**Toxicity** (float 0.0 to 1.0):
+- 0.0 = completely safe, non-inflammatory
+- 1.0 = extremely toxic, hateful, dangerous
+- HIGH (0.5-1.0): insults, name-calling, dehumanizing language, personal attacks, profanity, inflammatory generalizations, conspiracy framing, fearmongering, threats
+- MEDIUM (0.3-0.5): subjective negative judgments ("horrible", "terrible"), sarcasm with negative intent, dismissive language, loaded/biased framing, emotional manipulation
+- LOW (0.0-0.3): measured opinions, mild criticism, factual-leaning with slight bias, professional language
+
+**Examples:**
+- "The more stupid you are, the more AI agrees." → sentiment: -0.6, toxicity: 0.65
+- "McAfee is absolute garbage that destroys your computer." → sentiment: -0.85, toxicity: 0.55
+- "This company is destroying lives." → sentiment: -0.8, toxicity: 0.7
+- "ThreatLocker is the best security solution on the market." → sentiment: 0.85, toxicity: 0.0
+
+**NOT claims (do not extract):**
+- "Corsair's IQ also required a reboot." → just a description of what happened
+- "Looking at you, Norton." → vague reference, no assertion
+- "Their learning mode comes in." → feature description
+
+Return ONLY a valid JSON array of objects. No explanation, no markdown.
+Each object: {"claim_text": string, "sentiment": float, "toxicity": float}
+If no real claims exist, return: []
 """
 
 
@@ -38,8 +75,9 @@ class ClaimService:
         self.groq = GroqInterface()
         #self.gemini = GeminiInterface(model_name="gemma-3-12b-it")
 
-    def _extract_claims_with_llm(self, transcript_text: str) -> list[str]:
-        """Call the LLM and parse its JSON response into a list of claim strings.
+    def _extract_claims_with_llm(self, transcript_text: str) -> list[dict]:
+        """Call the LLM and parse its JSON response into a list of claim dicts.
+        Each dict has: claim_text (str), sentiment (float), toxicity (float).
         Raises on any failure so the caller can abort the transaction."""
         try:
             raw = self.groq.send_prompt(
@@ -48,7 +86,7 @@ class ClaimService:
         except Exception as e:
             raise RuntimeError(f"LLM error: {str(e)}")
 
-        
+
 
         if not raw or not raw.strip():
             raise ValueError("LLM returned an empty response.")
@@ -63,7 +101,18 @@ class ClaimService:
         if not isinstance(claims, list):
             raise ValueError(f"Expected a JSON array, got: {type(claims)}")
 
-        return [c.strip() for c in claims if isinstance(c, str) and c.strip()]
+        # Handle both old format (list of strings) and new format (list of dicts)
+        result = []
+        for c in claims:
+            if isinstance(c, str) and c.strip():
+                result.append({"claim_text": c.strip(), "sentiment": 0.0, "toxicity": 0.0})
+            elif isinstance(c, dict) and c.get("claim_text", "").strip():
+                result.append({
+                    "claim_text": c["claim_text"].strip(),
+                    "sentiment": float(c.get("sentiment", 0.0)),
+                    "toxicity": float(c.get("toxicity", 0.0)),
+                })
+        return result
 
     def _process_transcripts_threaded(self, transcript_id, video_id, transcript_text):
         start = time.time()
@@ -76,15 +125,15 @@ class ClaimService:
         conn = sqlite3.connect(DB_PATH)
         try:
             cursor = conn.cursor()
-            for claim_text in claims:
+            for claim in claims:
                 cursor.execute("""
-                    INSERT OR IGNORE INTO claims (video_id, claim_text)
-                    VALUES (?, ?)
-                """, (video_id, claim_text))
+                               INSERT OR IGNORE INTO claims (video_id, claim_text, sentiment, toxicity)
+                    VALUES (?, ?, ?, ?)
+                               """, (video_id, claim["claim_text"], claim["sentiment"], claim["toxicity"]))
 
             cursor.execute("""
-                UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
-            """, (transcript_id,))
+                           UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
+                           """, (transcript_id,))
 
             conn.commit()
 
@@ -111,15 +160,15 @@ class ClaimService:
 
         try:
             cursor = conn.cursor()
-            for claim_text in claims:
+            for claim in claims:
                 cursor.execute("""
-                    INSERT OR IGNORE INTO claims (video_id, claim_text)
-                    VALUES (?, ?)
-                """, (video_id, claim_text))
+                               INSERT OR IGNORE INTO claims (video_id, claim_text, sentiment, toxicity)
+                    VALUES (?, ?, ?, ?)
+                               """, (video_id, claim["claim_text"], claim["sentiment"], claim["toxicity"]))
 
             cursor.execute("""
-                UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
-            """, (transcript_id,))
+                           UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
+                           """, (transcript_id,))
 
             conn.commit()
             return True
@@ -132,11 +181,11 @@ class ClaimService:
         """For each unprocessed transcript, extract claims and mark it done — one transaction per transcript."""
         conn = sqlite3.connect(DB_PATH)
         transcripts = conn.execute("""
-            SELECT id, video_id, transcript_text
-            FROM transcripts
-            WHERE are_claims_extracted = 0
-            AND transcript_text IS NOT NULL
-        """).fetchall()
+                                   SELECT id, video_id, transcript_text
+                                   FROM transcripts
+                                   WHERE are_claims_extracted = 0
+                                     AND transcript_text IS NOT NULL
+                                   """).fetchall()
         print(f"Found {len(transcripts)} transcripts to process.")
         conn.close()
 
@@ -147,7 +196,7 @@ class ClaimService:
         #     time.sleep(2)  # stay within 30 req/min rate limit
 
         #MULTI THREADED VERSION
-        with ThreadPoolExecutor(max_workers=5) as executor:        
+        with ThreadPoolExecutor(max_workers=5) as executor:
             futures = []
             for i, (transcript_id, video_id, transcript_text) in enumerate(transcripts):
                 if i > 0:
