@@ -3,8 +3,8 @@ import sys
 import sqlite3
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
-from .services import ChannelService 
-from .services import VideosService 
+from .services import ChannelService
+from .services import VideosService
 from .services import ClaimService
 from .services.ClaimService import extract_claims_from_transcripts_with_no_claims as _run_claim_extraction
 from .services import NarrativeService
@@ -14,6 +14,8 @@ from .services.CommentSentimentService import analyze_pending_comments as _run_c
 from .services.CommentSentimentService import compute_video_sentiment_aggregates as _run_sentiment_aggregates
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'app', 'databases', 'yip.db')
+
+
 
 
 class Collection:
