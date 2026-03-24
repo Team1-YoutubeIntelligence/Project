@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import "./App.css";
 import { queryChannel, narrativeSearch, ApiError } from "./services/api";
-import LandingPage from "./LandingPage";
+import { useNavigate } from "react-router-dom";
 import {
   compactNumber,
   formatDate,
@@ -41,6 +41,7 @@ const NAV_ITEMS = [
    MAIN APP
    ================================================================ */
 export default function App() {
+  const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -49,7 +50,6 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showLanding, setShowLanding] = useState(true);
 
   const handleAnalyze = async (input) => {
     const query = (input || channelInput || "").trim();
@@ -105,10 +105,6 @@ export default function App() {
     }
   };
 
-if (showLanding) {
-  return <LandingPage onEnter={() => setShowLanding(false)} />;
-}
-
   return (
       <div className="app-shell">
         <Header
@@ -122,7 +118,7 @@ if (showLanding) {
               activeSection={activeSection}
               onNavigate={(id) => { setActiveSection(id); setSidebarOpen(false); }}
               isOpen={sidebarOpen}
-              onHome={() => setShowLanding(true)}
+              onHome={() => navigate("/")}
           />
 
           {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
