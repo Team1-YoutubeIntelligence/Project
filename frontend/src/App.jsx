@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import "./App.css";
 import { queryChannel, narrativeSearch, ApiError } from "./services/api";
+import { useNavigate } from "react-router-dom";
 import {
   compactNumber,
   formatDate,
@@ -40,6 +41,7 @@ const NAV_ITEMS = [
    MAIN APP
    ================================================================ */
 export default function App() {
+  const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -116,6 +118,7 @@ export default function App() {
               activeSection={activeSection}
               onNavigate={(id) => { setActiveSection(id); setSidebarOpen(false); }}
               isOpen={sidebarOpen}
+              onHome={() => navigate("/")}
           />
 
           {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
@@ -177,7 +180,7 @@ function Header({ onSearch, loading, onToggleSidebar }) {
 /* ================================================================
    SIDEBAR
    ================================================================ */
-function Sidebar({ activeSection, onNavigate, isOpen }) {
+function Sidebar({ activeSection, onNavigate, isOpen, onHome }) {
   return (
       <aside className={`yip-sidebar ${isOpen ? "open" : ""}`}>
         <nav className="sidebar-nav">
@@ -193,6 +196,10 @@ function Sidebar({ activeSection, onNavigate, isOpen }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
+          <button className="sidebar-home-btn" onClick={onHome} title="Back to landing page">
+            <span className="sidebar-icon">🏠</span>
+            <span className="sidebar-label">Home</span>
+          </button>
           <div className="sidebar-version">YIP v0.1 · UTD Team 1</div>
         </div>
       </aside>
