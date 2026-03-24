@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import "./App.css";
 import { queryChannel, narrativeSearch, ApiError } from "./services/api";
+import LandingPage from "./LandingPage";
 import {
   compactNumber,
   formatDate,
@@ -48,6 +49,7 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [showLanding, setShowLanding] = useState(true);
 
   const handleAnalyze = async (input) => {
     const query = (input || channelInput || "").trim();
@@ -103,6 +105,10 @@ export default function App() {
     }
   };
 
+if (showLanding) {
+  return <LandingPage onEnter={() => setShowLanding(false)} />;
+}
+
   return (
       <div className="app-shell">
         <Header
@@ -116,6 +122,7 @@ export default function App() {
               activeSection={activeSection}
               onNavigate={(id) => { setActiveSection(id); setSidebarOpen(false); }}
               isOpen={sidebarOpen}
+              onHome={() => setShowLanding(true)}
           />
 
           {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
@@ -177,7 +184,7 @@ function Header({ onSearch, loading, onToggleSidebar }) {
 /* ================================================================
    SIDEBAR
    ================================================================ */
-function Sidebar({ activeSection, onNavigate, isOpen }) {
+function Sidebar({ activeSection, onNavigate, isOpen, onHome }) {
   return (
       <aside className={`yip-sidebar ${isOpen ? "open" : ""}`}>
         <nav className="sidebar-nav">
@@ -193,6 +200,10 @@ function Sidebar({ activeSection, onNavigate, isOpen }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
+          <button className="sidebar-home-btn" onClick={onHome} title="Back to landing page">
+            <span className="sidebar-icon">🏠</span>
+            <span className="sidebar-label">Home</span>
+          </button>
           <div className="sidebar-version">YIP v0.1 · UTD Team 1</div>
         </div>
       </aside>
