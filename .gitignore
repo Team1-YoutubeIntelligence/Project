@@ -26,6 +26,7 @@ backend/app/databases/chroma_db/
 .env
 .env.local
 .env.production
+venv-invoke/
 
 # IDE
 .vscode/

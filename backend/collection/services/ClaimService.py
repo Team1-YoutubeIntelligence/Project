@@ -1,13 +1,18 @@
 from concurrent.futures import ThreadPoolExecutor
+import threading
 import sqlite3
 import os
 import json
 import time
+import logging
 #from app.api.gemini_interface import GeminiInterface
 from app.api.GroqInterface import GroqInterface
 
 
+
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
+
+logger = logging.getLogger(__name__)
 
 CLAIM_EXTRACTION_PROMPT = """
 You are a brand safety analyst. Extract ONLY statements that are genuine claims — assertions that take a clear position, express a strong opinion, or make a debatable factual assertion.
@@ -79,70 +84,100 @@ class ClaimService:
         """Call the LLM and parse its JSON response into a list of claim dicts.
         Each dict has: claim_text (str), sentiment (float), toxicity (float).
         Raises on any failure so the caller can abort the transaction."""
+        logger.debug("Sending transcript to LLM for claim extraction.")
         try:
             raw = self.groq.send_prompt(
                 CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
             )
+            logger.debug("LLM response received.")
         except Exception as e:
+            logger.error(f"LLM API call failed: {e}", exc_info=True)
             raise RuntimeError(f"LLM error: {str(e)}")
 
-
-
         if not raw or not raw.strip():
+            logger.warning("LLM returned an empty or whitespace-only response.")
             raise ValueError("LLM returned an empty response.")
 
+        # Clean the raw response
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
                 raw = raw[4:]
             raw = raw.strip()
 
-        claims = json.loads(raw)  # raises json.JSONDecodeError on bad output
+        try:
+            claims = json.loads(raw)
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to decode JSON from LLM response: {e}", exc_info=True)
+            logger.debug(f"Raw LLM response was: {raw}")
+            raise ValueError(f"LLM returned invalid JSON: {e}")
+
         if not isinstance(claims, list):
+            logger.warning(f"LLM response was not a JSON array, but type {type(claims)}.")
             raise ValueError(f"Expected a JSON array, got: {type(claims)}")
 
-        # Handle both old format (list of strings) and new format (list of dicts)
+        # Validate and structure the claims
         result = []
-        for c in claims:
+        for i, c in enumerate(claims):
             if isinstance(c, str) and c.strip():
-                result.append({"claim_text": c.strip(), "sentiment": 0.0, "toxicity": 0.0})
+                claim_obj = {"claim_text": c.strip(), "sentiment": 0.0, "toxicity": 0.0}
+                result.append(claim_obj)
+                logger.debug(f"Processed claim {i+1} (string format): {claim_obj}")
             elif isinstance(c, dict) and c.get("claim_text", "").strip():
-                result.append({
-                    "claim_text": c["claim_text"].strip(),
-                    "sentiment": float(c.get("sentiment", 0.0)),
-                    "toxicity": float(c.get("toxicity", 0.0)),
-                })
+                try:
+                    claim_obj = {
+                        "claim_text": c["claim_text"].strip(),
+                        "sentiment": float(c.get("sentiment", 0.0)),
+                        "toxicity": float(c.get("toxicity", 0.0)),
+                    }
+                    result.append(claim_obj)
+                    logger.debug(f"Processed claim {i+1} (dict format): {claim_obj}")
+                except (ValueError, TypeError) as e:
+                    logger.warning(f"Skipping malformed claim object at index {i}: {c}. Error: {e}")
+            else:
+                logger.warning(f"Skipping invalid item in claims array at index {i}: {c}")
+        
+        logger.info(f"Successfully extracted {len(result)} valid claims from LLM response.")
         return result
 
     def _process_transcripts_threaded(self, transcript_id, video_id, transcript_text):
-        start = time.time()
+        thread_id = threading.get_ident()
+        start_time = time.time()
+        logger.info(f"Thread {thread_id}: Starting claim extraction for transcript {transcript_id} (video: {video_id}).")
+
         try:
             claims = self._extract_claims_with_llm(transcript_text)
+            logger.info(f"Thread {thread_id}: Extracted {len(claims)} claims for transcript {transcript_id} in {time.time() - start_time:.2f}s.")
         except Exception as e:
-            print(f"  LLM error for transcript {transcript_id}: {e} — skipping.")
+            logger.error(f"Thread {thread_id}: LLM processing failed for transcript {transcript_id}: {e}", exc_info=True)
             return
 
-        conn = sqlite3.connect(DB_PATH)
+        conn = None
         try:
+            conn = sqlite3.connect(DB_PATH)
             cursor = conn.cursor()
+            
             for claim in claims:
                 cursor.execute("""
-                               INSERT OR IGNORE INTO claims (video_id, claim_text, sentiment, toxicity)
+                    INSERT OR IGNORE INTO claims (video_id, claim_text, sentiment, toxicity)
                     VALUES (?, ?, ?, ?)
-                               """, (video_id, claim["claim_text"], claim["sentiment"], claim["toxicity"]))
+                """, (video_id, claim["claim_text"], claim["sentiment"], claim["toxicity"]))
 
             cursor.execute("""
-                           UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
-                           """, (transcript_id,))
+                UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
+            """, (transcript_id,))
 
             conn.commit()
-
-            print (f"  Extracted {len(claims)} claims for transcript {transcript_id} (video: {video_id}) in {time.time() - start:.2f}s.")
-        except Exception as e:
-            conn.rollback()
-            print(f"  DB error for transcript {transcript_id}: {e} — rolled back.")
+            duration = time.time() - start_time
+            logger.info(f"Thread {thread_id}: Successfully committed {len(claims)} claims for transcript {transcript_id}. Total time: {duration:.2f}s.")
+        except sqlite3.Error as e:
+            logger.error(f"Thread {thread_id}: Database error for transcript {transcript_id}: {e}", exc_info=True)
+            if conn:
+                conn.rollback()
+                logger.warning(f"Thread {thread_id}: Transaction rolled back for transcript {transcript_id}.")
         finally:
-            conn.close()
+            if conn:
+                conn.close()
 
     def _process_transcript(self, conn: sqlite3.Connection, transcript_id: int, video_id: str, transcript_text: str) -> bool:
         """
@@ -150,64 +185,79 @@ class ClaimService:
         Inserts all claims and updates are_claims_extracted = 1 in a single transaction.
         Returns True on success, False if the LLM fails (transaction is rolled back).
         """
-        start = time.time()
+        start_time = time.time()
+        logger.info(f"Starting single-threaded claim extraction for transcript {transcript_id} (video: {video_id}).")
+        
         try:
             claims = self._extract_claims_with_llm(transcript_text)
+            logger.info(f"Extracted {len(claims)} claims in {time.time() - start_time:.2f}s.")
         except Exception as e:
-            print(f"  LLM error for transcript {transcript_id}: {e} — skipping.")
+            logger.error(f"LLM error for transcript {transcript_id}: {e}", exc_info=True)
             return False
-        print(f"  Extracted {len(claims)} claims in {time.time() - start:.2f}s.")
 
         try:
             cursor = conn.cursor()
             for claim in claims:
                 cursor.execute("""
-                               INSERT OR IGNORE INTO claims (video_id, claim_text, sentiment, toxicity)
+                    INSERT OR IGNORE INTO claims (video_id, claim_text, sentiment, toxicity)
                     VALUES (?, ?, ?, ?)
-                               """, (video_id, claim["claim_text"], claim["sentiment"], claim["toxicity"]))
+                """, (video_id, claim["claim_text"], claim["sentiment"], claim["toxicity"]))
 
             cursor.execute("""
-                           UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
-                           """, (transcript_id,))
+                UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
+            """, (transcript_id,))
 
             conn.commit()
+            logger.info(f"DB commit successful for transcript {transcript_id}. Total time: {time.time() - start_time:.2f}s.")
             return True
-        except Exception as e:
+        except sqlite3.Error as e:
+            logger.error(f"Database error for transcript {transcript_id}: {e}", exc_info=True)
             conn.rollback()
-            print(f"  DB error for transcript {transcript_id}: {e} — rolled back.")
+            logger.warning(f"Transaction rolled back for transcript {transcript_id}.")
             return False
 
     def extract_claims_from_transcripts_with_no_claims(self) -> None:
         """For each unprocessed transcript, extract claims and mark it done — one transaction per transcript."""
-        conn = sqlite3.connect(DB_PATH)
-        transcripts = conn.execute("""
-                                   SELECT id, video_id, transcript_text
-                                   FROM transcripts
-                                   WHERE are_claims_extracted = 0
-                                     AND transcript_text IS NOT NULL
-                                   """).fetchall()
-        print(f"Found {len(transcripts)} transcripts to process.")
-        conn.close()
+        logger.info("Starting claim extraction process for unprocessed transcripts.")
+        try:
+            conn = sqlite3.connect(DB_PATH)
+            transcripts = conn.execute("""
+                SELECT id, video_id, transcript_text
+                FROM transcripts
+                WHERE are_claims_extracted = 0
+                  AND transcript_text IS NOT NULL
+            """).fetchall()
+            conn.close()
+            logger.info(f"Found {len(transcripts)} transcripts to process.")
+        except sqlite3.Error as e:
+            logger.error(f"Failed to fetch transcripts from database: {e}", exc_info=True)
+            return
 
-        #UN COMMENT FOR SINGLE THREAD TESTING
-        # for transcript_id, video_id, transcript_text in transcripts:
-        #     print(f"Processing transcript {transcript_id} (video: {video_id})...")
-        #     self._process_transcripts_threaded(transcript_id, video_id, transcript_text)
-        #     time.sleep(2)  # stay within 30 req/min rate limit
+        if not transcripts:
+            logger.info("No new transcripts to process for claims.")
+            return
 
-        #MULTI THREADED VERSION
+        # MULTI THREADED VERSION
         with ThreadPoolExecutor(max_workers=5) as executor:
             futures = []
             for i, (transcript_id, video_id, transcript_text) in enumerate(transcripts):
+                # Rate limit the submission of tasks to avoid overwhelming the API
                 if i > 0:
-                    print(f"  Waiting 3s before next dispatch...")
+                    logger.debug(f"Waiting 3s before dispatching next transcript to thread pool...")
                     time.sleep(3)
-                print(f"Submitting transcript {transcript_id} (video: {video_id}) for processing...")
+                
+                logger.info(f"Submitting transcript {transcript_id} (video: {video_id}) for processing.")
                 futures.append(executor.submit(self._process_transcripts_threaded, transcript_id, video_id, transcript_text))
 
-            # Wait for all to complete
+            # Wait for all threads to complete
+            logger.info(f"All {len(futures)} transcripts have been submitted. Waiting for completion.")
             for future in futures:
-                future.result()  # we could also add a timeout here if desired
+                try:
+                    future.result()  # Blocks until the thread is done, and raises exceptions if any occurred
+                except Exception as e:
+                    logger.error(f"A thread raised an unhandled exception: {e}", exc_info=True)
+        
+        logger.info("Claim extraction process finished.")
 
 
 

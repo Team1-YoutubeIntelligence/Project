@@ -48,9 +48,11 @@ def setup(c):
         shutil.rmtree(VENV_DIR)
 
     print("Creating venv-invoke...")
-    c.run(f"python -m venv {VENV_DIR}")
+    c.run(f"python3.11 -m venv {VENV_DIR}")
 
     # Use the venv's python directly — no activation needed, works cross-platform
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+
     python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
 
     print("Installing app requirements...")
@@ -66,7 +68,7 @@ def install_reqs(c):
         return
 
     print("Installing app requirements...")
-    c.run(f"python -u -m pip install -r {os.path.join(BACKEND_DIR, 'requirements.txt')}")
+    c.run(f"python3.11 -u -m pip install -r {os.path.join(BACKEND_DIR, 'requirements.txt')}")
 
 @task
 def backend(c):
@@ -75,9 +77,10 @@ def backend(c):
         print("Error: venv-invoke not found. Run 'invoke setup' first.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print("Starting backend server...")
     os.chdir(BACKEND_DIR)
-    c.run("python -m app.app")
+    c.run(f'"{python}" -m app.app')
     os.chdir(ROOT_DIR)
 
 @task
@@ -96,10 +99,11 @@ def collect(c, limit=1):
         print(f"Error: Database not found at {DB_PATH}. Create it by running the schema.sql first.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print(f"Starting data collection with recent video fetch limit: {limit}...")
     os.chdir(BACKEND_DIR)
     #u flag is to flush output immediately, so we can see progress in real time
-    c.run(f"python -u -m collection.Collection collect {limit}")
+    c.run(f'"{python}" -u -m collection.Collection collect {limit}')
     os.chdir(ROOT_DIR)
 
 @task
@@ -109,10 +113,11 @@ def collect_claims_only(c):
         print(f"Error: Database not found at {DB_PATH}. Create it by running the schema.sql first.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print("Starting claims-only data collection...")
     os.chdir(BACKEND_DIR)
     #u flag is to flush output immediately, so we can see progress in real time
-    c.run("python -u -m collection.Collection collect_claims_only")
+    c.run(f'"{python}" -u -m collection.Collection collect_claims_only')
     os.chdir(ROOT_DIR)
 
 @task
@@ -122,10 +127,11 @@ def collect_narratives_only(c):
         print(f"Error: Database not found at {DB_PATH}.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print("Starting narrative-only data collection...")
     os.chdir(BACKEND_DIR)
     #u flag is to flush output immediately, so we can see progress in real time
-    c.run("python -u -m collection.Collection collect_narratives_only")
+    c.run(f'"{python}" -u -m collection.Collection collect_narratives_only')
     os.chdir(ROOT_DIR)
 
 @task
@@ -135,9 +141,10 @@ def collect_comments_only(c):
         print(f"Error: Database not found at {DB_PATH}.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print("Starting comment collection...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m collection.Collection collect_comments_only")
+    c.run(f'"{python}" -u -m collection.Collection collect_comments_only')
     os.chdir(ROOT_DIR)
 
 @task
@@ -147,9 +154,10 @@ def backfill_comments(c, limit=0):
         print(f"Error: Database not found at {DB_PATH}.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print(f"Starting comment backfill (limit: {limit if limit else 'all'})...")
     os.chdir(BACKEND_DIR)
-    c.run(f"python -u -m collection.Collection backfill_comments {limit}")
+    c.run(f'"{python}" -u -m collection.Collection backfill_comments {limit}')
     os.chdir(ROOT_DIR)
 
 @task
@@ -159,9 +167,10 @@ def analyze_comments(c):
         print(f"Error: Database not found at {DB_PATH}.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print("Starting comment sentiment analysis...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m collection.Collection analyze_comments")
+    c.run(f'"{python}" -u -m collection.Collection analyze_comments')
     os.chdir(ROOT_DIR)
 
 @task
@@ -171,9 +180,10 @@ def migrate_db(c):
         print(f"Error: Database not found at {DB_PATH}.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print("Running database migrations...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m app.databases.migrate_add_comments")
+    c.run(f'"{python}" -u -m app.databases.migrate_add_comments')
     os.chdir(ROOT_DIR)
 
 @task
@@ -188,8 +198,9 @@ def reset_db(c):
         print("Reset cancelled.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print("Resetting the database...")
     os.chdir(BACKEND_DIR)
     #u flag is to flush output immediately, so we can see progress in real time
-    c.run("python -u -m collection.Collection reset")
+    c.run(f'"{python}" -u -m collection.Collection reset')
     os.chdir(ROOT_DIR)
