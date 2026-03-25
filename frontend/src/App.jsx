@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import "./App.css";
 import { queryChannel, narrativeSearch, ApiError } from "./services/api";
 import { useNavigate } from "react-router-dom";
@@ -553,9 +553,26 @@ function NarrativesPage() {
   const [narError, setNarError] = useState(null);
   const [expandedNar, setExpandedNar] = useState(null);
 
+  // AbortController ref to cancel in-flight requests
+  const abortControllerRef = useRef(null);
+
   const handleNarrativeSearch = async (input) => {
     const query = (input || searchInput || "").trim();
-    if (!query) return;
+    console.log("[NarrativeSearch] Starting search for:", query);
+    if (!query) {
+      console.log("[NarrativeSearch] Empty query, aborting");
+      return;
+    }
+
+    // Cancel any in-flight request
+    if (abortControllerRef.current) {
+      console.log("[NarrativeSearch] Cancelling previous request");
+      abortControllerRef.current.abort();
+    }
+
+    // Create new AbortController for this request
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     setNarLoading(true);
     setNarError(null);
@@ -563,9 +580,18 @@ function NarrativesPage() {
     setSearchInput(query);
 
     try {
-      const data = await narrativeSearch(query, 20);
+      console.log("[NarrativeSearch] Sending request...");
+      const startTime = performance.now();
+      const data = await narrativeSearch(query, 20, controller.signal);
+      const elapsed = performance.now() - startTime;
+      console.log(`[NarrativeSearch] Response received in ${elapsed.toFixed(0)}ms:`, data);
       setNarResults(data);
     } catch (err) {
+      // Ignore aborted requests
+      if (err.name === "AbortError") {
+        console.log("[NarrativeSearch] Request was cancelled");
+        return;
+      }
       if (err instanceof ApiError) {
         if (err.status === 400)
           setNarError("Invalid search input. Please try a different query.");
@@ -576,7 +602,10 @@ function NarrativesPage() {
       }
       console.error(err);
     } finally {
-      setNarLoading(false);
+      // Only clear loading if this is still the active request
+      if (abortControllerRef.current === controller) {
+        setNarLoading(false);
+      }
     }
   };
 

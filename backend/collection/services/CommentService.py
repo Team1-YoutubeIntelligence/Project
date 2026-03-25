@@ -158,7 +158,24 @@ class CommentService:
         Fetch and store comments for a single video.
         Returns True on success, False on failure.
         """
+        title_display = video_title[:50] if video_title else video_id
+        logger.info(f"Processing video: '{title_display}' ({video_id})")
+        
         comments = self._fetch_with_retry(video_id)
+        if not comments:
+            # If fetch returns empty, it could be due to disabled comments or repeated failures.
+            # Mark as scraped to avoid retrying indefinitely.
+            logger.warning(f"No comments fetched for {video_id}. Marking as scraped.")
+            conn = sqlite3.connect(DB_PATH)
+            try:
+                self._mark_video_comments_scraped(conn, video_id)
+                conn.commit()
+            except sqlite3.Error as e:
+                logger.error(f"DB error while marking {video_id} as scraped: {e}", exc_info=True)
+                conn.rollback()
+            finally:
+                conn.close()
+            return False # Indicate that no comments were added.
 
         conn = sqlite3.connect(DB_PATH)
         try:
@@ -166,12 +183,11 @@ class CommentService:
             self._mark_video_comments_scraped(conn, video_id)
             conn.commit()
 
-            title_display = video_title[:50] if video_title else video_id
-            logger.info(f"  [{title_display}] {inserted} new comments stored ({len(comments)} fetched)")
+            logger.info(f"Successfully stored {inserted} new comments for '{title_display}' from {len(comments)} fetched.")
             return True
-        except Exception as e:
+        except sqlite3.Error as e:
             conn.rollback()
-            logger.error(f"  DB error for {video_id}: {e}")
+            logger.error(f"Database error processing comments for {video_id}: {e}", exc_info=True)
             return False
         finally:
             conn.close()
@@ -185,52 +201,59 @@ class CommentService:
         Fetch comments for all videos that don't have comments yet.
         Called after VideosService.fetch_new_videos() in the pipeline.
         """
-        conn = sqlite3.connect(DB_PATH)
-        videos = self._get_videos_without_comments(conn)
-        conn.close()
-
-        if not videos:
-            print("No new videos need comment collection.")
+        logger.info("Starting comment collection for new videos.")
+        try:
+            conn = sqlite3.connect(DB_PATH)
+            videos = self._get_videos_without_comments(conn)
+            conn.close()
+        except sqlite3.Error as e:
+            logger.error(f"Failed to get videos needing comments: {e}", exc_info=True)
             return
 
-        print(f"Collecting comments for {len(videos)} videos...")
+        if not videos:
+            logger.info("No new videos require comment collection.")
+            return
 
-        success = 0
+        total_videos = len(videos)
+        logger.info(f"Found {total_videos} videos to process for comments.")
+        
+        success_count = 0
         for i, (video_id, title) in enumerate(videos):
             if i > 0 and i % BATCH_SIZE == 0:
-                print(f"  Progress: {i}/{len(videos)} videos processed ({success} successful)")
+                logger.info(f"Progress: {i}/{total_videos} videos processed ({success_count} successful).")
 
             if self._process_video(video_id, title):
-                success += 1
-
-        print(f"Comment collection complete: {success}/{len(videos)} videos processed.")
+                success_count += 1
+        
+        logger.info(f"Comment collection finished. Successfully processed {success_count}/{total_videos} videos.")
 
     def backfill_comments(self, batch_limit: int = 0) -> None:
-        """
-        Backfill comments for all existing videos that don't have them.
-        Supports resumable execution via batch_limit.
-        """
-        conn = sqlite3.connect(DB_PATH)
-        videos = self._get_videos_without_comments(conn, limit=batch_limit)
-        conn.close()
+        logger.info(f"Starting comment backfill process with batch limit: {'None' if batch_limit == 0 else batch_limit}.")
+        try:
+            conn = sqlite3.connect(DB_PATH)
+            videos = self._get_videos_without_comments(conn, limit=batch_limit)
+            conn.close()
+        except sqlite3.Error as e:
+            logger.error(f"Failed to get videos for backfill: {e}", exc_info=True)
+            return
 
         if not videos:
-            print("No videos need comment backfill.")
+            logger.info("No videos found that need comment backfill.")
             return
 
         total = len(videos)
-        print(f"Backfilling comments for {total} videos" +
-              (f" (batch limit: {batch_limit})" if batch_limit else "") + "...")
+        logger.info(f"Found {total} videos to backfill comments for.")
 
-        success = 0
+        success_count = 0
         for i, (video_id, title) in enumerate(videos):
             if i > 0 and i % BATCH_SIZE == 0:
-                print(f"  Backfill progress: {i}/{total} ({success} successful)")
+                logger.info(f"Backfill Progress: {i}/{total} videos processed ({success_count} successful).")
 
             if self._process_video(video_id, title):
-                success += 1
+                success_count += 1
 
-        print(f"Backfill complete: {success}/{total} videos processed.")
+        logger.info(f"Comment backfill finished. Successfully processed {success_count}/{total} videos.")
+        print(f"Backfill complete: {success_count}/{total} videos processed.")
 
     def refresh_comments(self, video_id: str) -> None:
         """
