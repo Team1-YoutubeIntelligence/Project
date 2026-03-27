@@ -92,3 +92,11 @@ CREATE TABLE IF NOT EXISTS video_comment_sentiment (
                                                        computed_at TEXT,
                                                        FOREIGN KEY (video_id) REFERENCES videos(video_id)
     );
+
+CREATE TABLE IF NOT EXISTS users (
+                                      id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                      username TEXT UNIQUE NOT NULL,
+                                      email TEXT UNIQUE,
+                                      password_hash TEXT NOT NULL,
+                                      created_at TEXT DEFAULT (datetime('now'))
+    );
