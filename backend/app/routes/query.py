@@ -73,11 +73,12 @@ def _live_fetch_channel(identifier: str, conn):
     cur.execute("SELECT channel_id FROM channels WHERE channel_id = ?", (channel_info["channel_id"],))
     if cur.fetchone() is None:
         cur.execute(
-            "INSERT INTO channels (channel_id, name, description, subscriber_count, created_at) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO channels (channel_id, name, description, profile_picture_url, subscriber_count, created_at) VALUES (?, ?, ?, ?, ?)",
             (
                 channel_info["channel_id"],
                 channel_info["name"],
                 channel_info.get("description", ""),
+                channel_info.get("profile_picture", ""),
                 channel_info.get("subscriber_count", 0),
                 channel_info.get("created_at", ""),
             ),
