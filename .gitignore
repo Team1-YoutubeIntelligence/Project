@@ -17,6 +17,7 @@ frontend/dist/
 # Database
 *.db
 backend/app/databases/chroma_db/
+backend/app/databases/yip_test.db
 
 
 # Transcripts
