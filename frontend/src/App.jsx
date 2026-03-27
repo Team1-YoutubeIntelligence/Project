@@ -296,7 +296,7 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
               {/* Channel Card */}
               <div className="channel-card">
                 <div className="channel-left">
-                  <div className="channel-logo">{channel.name?.charAt(0).toUpperCase() || "?"}</div>
+                  <div className="channel-logo">{channel.profile_picture_url? <img src={channel.profile_picture_url} alt={channel.name} className="channel-logo-img" referrerPolicy="no-referrer"/>: channel.name?.charAt(0).toUpperCase() || "?"}</div>
                   <div>
                     <h2>{channel.name}</h2>
                     <p className="channel-subtitle">YouTube Channel</p>
@@ -457,7 +457,7 @@ function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onA
               {result.channel && (
                   <div className="channel-card compact">
                     <div className="channel-left">
-                      <div className="channel-logo small">{result.channel.name?.charAt(0).toUpperCase() || "?"}</div>
+                      <div className="channel-logo small">{result.channel.profile_picture_url? <img src={result.channel.profile_picture_url} alt={result.channel.name} className="channel-logo-img" referrerPolicy="no-referrer"/> : result.channel.name?.charAt(0).toUpperCase() || "?"}</div>
                       <div>
                         <h3>{result.channel.name}</h3>
                         <p className="channel-subtitle">{compactNumber(result.channel.subscriber_count)} subscribers</p>
@@ -900,7 +900,7 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
               {result.channel && (
                   <div className="channel-card compact">
                     <div className="channel-left">
-                      <div className="channel-logo small">{result.channel.name?.charAt(0).toUpperCase() || "?"}</div>
+                      <div className="channel-logo small">{result.channel.profile_picture_url? <img src={result.channel.profile_picture_url} alt={result.channel.name} className="channel-logo-img" referrerPolicy="no-referrer"/> : result.channel.name?.charAt(0).toUpperCase() || "?"}</div>
                       <div>
                         <h3>{result.channel.name}</h3>
                         <p className="channel-subtitle">{compactNumber(result.channel.subscriber_count)} subscribers · {videos.length} videos analyzed</p>
