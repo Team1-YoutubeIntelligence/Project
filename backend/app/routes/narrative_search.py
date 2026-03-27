@@ -11,18 +11,17 @@ narrative_search_bp = Blueprint("narrative_search", __name__)
 CHROMA_PATH = os.path.join(os.path.dirname(__file__), '..', 'databases', 'chroma_db')
 
 # ---------------------------------------------------------------------------
-# Cached ChromaDB client — initialized once, reused across requests
+# ChromaDB client — initialized on-demand
 # ---------------------------------------------------------------------------
 _chroma_collection = None
-_chroma_available = None
 
 
 def _get_chroma_collection():
-    """Lazy-load ChromaDB collection. Returns None if ChromaDB is unavailable."""
-    global _chroma_collection, _chroma_available
-
-    if _chroma_available is False:
-        return None
+    """
+    Lazy-load ChromaDB collection. Returns None if ChromaDB is unavailable.
+    This function attempts to connect on each call if the collection is not already loaded.
+    """
+    global _chroma_collection
 
     if _chroma_collection is not None:
         return _chroma_collection
@@ -39,12 +38,11 @@ def _get_chroma_collection():
             name="video_claims",
             embedding_function=emb_fn
         )
-        _chroma_available = True
         logger.info("ChromaDB collection loaded successfully.")
         return _chroma_collection
     except Exception as e:
-        _chroma_available = False
         logger.warning(f"ChromaDB unavailable, falling back to SQLite fuzzy search: {e}")
+        _chroma_collection = None  # Ensure we retry next time
         return None
 
 
@@ -210,13 +208,19 @@ def narrative_search():
         if collection is not None:
             try:
                 count = collection.count()
+                logger.info(f"[NarrativeSearch] ChromaDB collection has {count} documents")
                 if count > 0:
                     chroma_results = collection.query(
                         query_texts=[query_text],
                         n_results=min(limit, count)
                     )
+                    logger.info(f"[NarrativeSearch] ChromaDB returned {len(chroma_results.get('ids', [[]])[0])} results")
+                else:
+                    logger.info("[NarrativeSearch] ChromaDB empty, falling back to fuzzy")
             except Exception as e:
                 logger.warning(f"ChromaDB query failed, falling back to fuzzy: {e}")
+        else:
+            logger.info("[NarrativeSearch] ChromaDB not available, using fuzzy search")
 
         # If ChromaDB returned results, enrich them with SQLite data
         # NOTE: ChromaDB stores claim embeddings, so IDs are claim IDs.
@@ -292,28 +296,39 @@ def narrative_search():
                                 "avg_sentiment": round(float(stats.get("avg_sentiment") or 0), 4),
                                 "avg_toxicity": round(float(stats.get("avg_toxicity") or 0), 4),
                                 "claims": [],
+                                "video_ids": [],
                             }
                         else:
                             # Keep the best (highest) match score
                             if match_score > seen_narratives[nar_id]["match_score"]:
                                 seen_narratives[nar_id]["match_score"] = match_score
 
-                        if claim_detail and claim_detail not in seen_narratives[nar_id]["claims"]:
-                            seen_narratives[nar_id]["claims"].append(claim_detail)
+                        if claim_detail:
+                            if claim_detail not in seen_narratives[nar_id]["claims"]:
+                                seen_narratives[nar_id]["claims"].append(claim_detail)
+                            if claim_detail.get("video_id") and claim_detail["video_id"] not in seen_narratives[nar_id]["video_ids"]:
+                                seen_narratives[nar_id]["video_ids"].append(claim_detail["video_id"])
 
                 formatted = sorted(seen_narratives.values(), key=lambda x: x["match_score"], reverse=True)[:limit]
+                logger.info(f"[NarrativeSearch] ChromaDB path found {len(formatted)} narratives from claims")
 
             finally:
                 conn.close()
 
-            return jsonify({
-                "results": formatted,
-                "count": len(formatted),
-                "search_method": "chroma"
-            }), 200
+            # If ChromaDB found claims but no narrative mappings, fall back to fuzzy search
+            if len(formatted) > 0:
+                return jsonify({
+                    "results": formatted,
+                    "count": len(formatted),
+                    "search_method": "chroma"
+                }), 200
+            else:
+                logger.info("[NarrativeSearch] ChromaDB found claims but no narrative mappings, falling back to fuzzy")
 
         # Fallback: fuzzy search on SQLite narratives
+        logger.info(f"[NarrativeSearch] Using fuzzy search for query: '{query_text}'")
         fuzzy_results = _fuzzy_search_narratives(query_text, limit)
+        logger.info(f"[NarrativeSearch] Fuzzy search found {len(fuzzy_results)} results")
 
         return jsonify({
             "results": fuzzy_results,

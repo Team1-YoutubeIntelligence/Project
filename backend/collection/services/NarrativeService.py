@@ -12,7 +12,10 @@ import sqlite3
 import chromadb
 from chromadb.utils import embedding_functions
 import os
+import logging
 from app.api.GroqInterface import GroqInterface
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -39,56 +42,60 @@ class NarrativeService:
         )
     
     def extract_narratives_from_transcripts_with_no_narratives(self) -> None:
-        print("Extracting narratives from transcripts with no narratives...")        
+        logger.info("Starting narrative extraction process.")
         
-        # get unprocessed videos
-        
-        conn = sqlite3.connect(DB_PATH)
+        conn = None
         try:
+            conn = sqlite3.connect(DB_PATH)
             cursor = conn.cursor()
+            
             cursor.execute("""
-                SELECT DISTINCT video_id
-                FROM transcripts
-                WHERE are_narratives_extracted = 0
+                SELECT DISTINCT v.video_id
+                FROM videos v
+                JOIN transcripts t ON v.video_id = t.video_id
+                WHERE t.are_narratives_extracted = 0 AND t.are_claims_extracted = 1
             """)
             video_ids = [row[0] for row in cursor.fetchall()]
             
             if not video_ids:
-                print("No new videos to process.")
-                
+                logger.info("No new videos with extracted claims are ready for narrative processing.")
+                return
+            
+            logger.info(f"Found {len(video_ids)} videos to process for narrative extraction.")
+
             for v_id in video_ids:
-                print(f"Processing Video: {v_id}...")
+                logger.info(f"Processing video: {v_id}")
                 
-                # grab claims for v_id
                 cursor.execute("SELECT id, claim_text FROM claims WHERE video_id = ?", (v_id,))
                 claims_data = cursor.fetchall()
                 
                 if not claims_data:
-                    print(f"Skipping {v_id}: No claims found in 'claims' table")
+                    logger.warning(f"Skipping video {v_id}: No claims found, though it was marked as ready.")
+                    # Mark as processed to avoid re-checking
+                    cursor.execute("UPDATE transcripts SET are_narratives_extracted = 1 WHERE video_id = ?", (v_id,))
+                    conn.commit()
                     continue
                     
                 c_ids = [str(c[0]) for c in claims_data]
                 c_texts = [c[1] for c in claims_data]
-                #context_block = "\n- ".join(c_texts)
                 
-                # load chromadb with video_id metadata
+                logger.debug(f"Upserting {len(c_texts)} claims into ChromaDB for video {v_id}.")
                 self.collection.upsert(
                     documents=c_texts,
                     ids=c_ids,
                     metadatas=[{"video_id": v_id}] * len(c_texts)
                 )
                 
-                # semantic clustering
+                # Semantic clustering to form theme groups
                 processed_ids = set()
                 themes = []
-                
                 for i, claim_id in enumerate(c_ids):
                     if claim_id in processed_ids:
                         continue
                     
                     results = self.collection.query(
                         query_texts=[c_texts[i]],
-                        n_results=5,
+                        n_results=min(5, len(c_ids)), # Ensure n_results is not greater than the number of documents
                         where={"video_id": v_id}
                     )
                     
@@ -97,67 +104,71 @@ class NarrativeService:
                     
                     themes.append("\n- ".join(related_claims))
                     processed_ids.update(related_ids)
-                    
+                
                 theme_block = "\n\nTHEME GROUP:\n".join(themes)
+                logger.debug(f"Created {len(themes)} theme groups for video {v_id}.")
                 
-                
-                # groq time
+                # Generate narrative and title with LLM
                 narrative_prompt = (
                     f"You are a professional synthesizer. I am providing you with clustered claims in semantic groups "
                     f"extracted from video {v_id}. Your goal is to write a comprehensive, fluid narrative that connects these themes."
-                    #f"that incorporates all key points.Do not use bullet points or lists or anything other than plain text. "
                     f"Make the narrative 1 to 2 sentences long. \n\nClustered Claims:\n{theme_block}"
                 )
                 
                 try:
+                    logger.debug(f"Sending {len(themes)} theme groups to LLM for narrative generation.")
                     narrative_output = self.groq.send_prompt(narrative_prompt)
-                    narrative_label = self.groq.send_prompt(f"Create a Narrative title for this narrative: {narrative_output}");
                     
-                    # save to yip.db
+                    logger.debug("Sending narrative to LLM for title generation.")
+                    narrative_label = self.groq.send_prompt(f"Create a Narrative title for this narrative: {narrative_output}")
+                    logger.info(f"LLM generated narrative and title for video {v_id}.")
+                    
+                    # Save to database
                     cursor.execute(
                         "INSERT INTO narratives (narrative_label, description, claims_involved) VALUES (?, ?, ?)",
                         (narrative_label, narrative_output, len(c_ids))
                     )
                     new_narrative_id = cursor.lastrowid
                     
-                    # map claims to narrative
                     map_entries = [(int(cid), new_narrative_id) for cid in c_ids]
                     cursor.executemany(
                         "INSERT INTO claim_narrative_map (claim_id, narrative_id) VALUES (?, ?)",
                         map_entries
                     )
                     
-                    # update status
                     cursor.execute(
                         "UPDATE transcripts SET are_narratives_extracted = 1 WHERE video_id = ?",
                         (v_id,)
                     )
                     
                     conn.commit()
-                    print(f"Completed Narrative for {v_id}")
+                    logger.info(f"Successfully created and stored narrative for video {v_id}.")
                     
-                    # *optional* cleanup_video_vectors (we don't need them technically unless we want to do cross video analysis)
-                    # self.cleanup_video_vectors(v_id)
+                    self.cleanup_video_vectors(v_id)
                 
                 except Exception as e:
-                    print(f"Failed to process {v_id}: {e}")
+                    logger.error(f"LLM or DB error for video {v_id}: {e}", exc_info=True)
+                    conn.rollback()
             
-            
+        except sqlite3.Error as e:
+            logger.error(f"A database error occurred in NarrativeService: {e}", exc_info=True)
+            if conn:
+                conn.rollback()
         except Exception as e:
-            conn.rollback()
-            print(f"  DB error for NarrativeService: {e} — rolled back.")
+            logger.error(f"An unexpected error occurred in NarrativeService: {e}", exc_info=True)
+            if conn:
+                conn.rollback()
         finally:
-            conn.close()
-            print("Batch processing of narratives complete.")
-            
+            if conn:
+                conn.close()
+                logger.info("Database connection closed.")
     
     def cleanup_video_vectors(self, video_id: str) -> None:
-        
         try:
             self.collection.delete(where={"video_id": video_id})
-            print(f"Cleaned up vectors for video: {video_id}")
+            logger.info(f"Successfully cleaned up ChromaDB vectors for video: {video_id}")
         except Exception as e:
-            print(f"Cleanup failed for {video_id}: {e}")
+            logger.error(f"ChromaDB vector cleanup failed for video {video_id}: {e}", exc_info=True)
  
 
 def extract_narratives_from_transcripts_with_no_narratives() -> None:

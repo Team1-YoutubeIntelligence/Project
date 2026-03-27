@@ -1,7 +1,11 @@
 import os
 import sys
-import sqlite3
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+
+import sqlite3
+import logging
+
+from backend.Config import COLLECTION_LOG_FILE_NAME
 
 from .services import ChannelService
 from .services import VideosService
@@ -15,23 +19,27 @@ from .services.CommentSentimentService import compute_video_sentiment_aggregates
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'app', 'databases', 'yip.db')
 
-
+logging.basicConfig(
+    filename=os.path.join(os.path.dirname(__file__), COLLECTION_LOG_FILE_NAME),
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+)
 
 
 class Collection:
 
 
     def update_data(recent_video_fetch_limit:int) -> None:
-        print("Starting data update...")
+        logging.info("Starting data update...")
         ChannelService.update_database_with_new_channels()
         VideosService.fetch_new_videos(recent_video_fetch_limit)
         _run_claim_extraction()
         NarrativeService.extract_narratives_from_transcripts_with_no_narratives()
         _run_comment_collection()
-        print("Data update complete.")
+        logging.info("Data update complete.")
 
     def reset() -> None:
-        print("Resetting collection data...")
+        logging.info("Resetting collection data...")
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         cursor.execute("DELETE FROM channels")
@@ -43,33 +51,33 @@ class Collection:
         cursor.execute("DELETE FROM video_comment_sentiment")
         conn.commit()
         conn.close()
-        print("Data reset complete.")
+        logging.info("Data reset complete.")
 
     def collect_claims_only() -> None:
-        print("Starting claims-only data collection...")
+        logging.info("Starting claims-only data collection...")
         _run_claim_extraction()
-        print("Claims-only data collection complete.")
+        logging.info("Claims-only data collection complete.")
 
     def collect_narratives_only() -> None:
-        print("Starting narrative-only data collection...")
+        logging.info("Starting narrative-only data collection...")
         NarrativeService.extract_narratives_from_transcripts_with_no_narratives()
-        print("Narrative-only data collection complete.")
+        logging.info("Narrative-only data collection complete.")
 
     def collect_comments_only() -> None:
-        print("Starting comments-only collection...")
+        logging.info("Starting comments-only collection...")
         _run_comment_collection()
-        print("Comments-only collection complete.")
+        logging.info("Comments-only collection complete.")
 
     def backfill_comments(batch_limit: int = 0) -> None:
-        print("Starting comment backfill...")
+        logging.info("Starting comment backfill...")
         _run_comment_backfill(batch_limit)
-        print("Comment backfill complete.")
+        logging.info("Comment backfill complete.")
 
     def analyze_comment_sentiment(batch_limit: int = 0) -> None:
-        print("Starting comment sentiment analysis...")
-        _run_comment_sentiment(batch_limit)
+        logging.info("Starting comment sentiment analysis...")
+        _run_comment_sentiment()
         _run_sentiment_aggregates()
-        print("Comment sentiment analysis complete.")
+        logging.info("Comment sentiment analysis complete.")
 
 
 

@@ -15,7 +15,7 @@ DB_PATH      = os.path.join(DB_DIR, 'yip.db')
 TEST_DB_PATH = os.path.join(DB_DIR, 'yip_test.db')
 
 # Ran as a plain script (python path/to/script.py), NOT as a module
-# (python -m app.databases.init_test_db).  The distinction matters:
+# (python -m app.databases.init_test_db). The distinction matters:
 # running as a module triggers app/__init__.py; running as a script does not.
 INIT_TEST_DB_SCRIPT = os.path.join(DB_DIR, 'init_test_db.py')
 
@@ -30,10 +30,10 @@ def help(c):
     print("  invoke backend                 -> Runs only the backend server.")
     print("  invoke frontend                -> Runs only the frontend server.")
     print("  invoke collect -l n            -> Data collection (n videos per channel).")
-    print("  invoke collect_claims_only     -> Extract claims for unprocessed transcripts.")
-    print("  invoke collect_narratives_only -> Cluster claims into narratives.")
-    print("  invoke migrate_db              -> Run outstanding DB migrations.")
-    print("  invoke reset_db                -> Reset the dev DB (clears all data).")
+    print("  invoke collect-claims-only     -> Extract claims for unprocessed transcripts.")
+    print("  invoke collect-narratives-only -> Cluster claims into narratives.")
+    print("  invoke migrate-db              -> Run outstanding DB migrations.")
+    print("  invoke reset-db                -> Reset the dev DB (clears all data).")
     print("  invoke init-test-db            -> Drop, recreate, and seed yip_test.db.")
     print("  invoke test                    -> Init test DB then run the pytest suite.")
 
@@ -61,12 +61,14 @@ def setup(c):
         shutil.rmtree(VENV_DIR)
 
     print("Creating venv-invoke...")
-    c.run(f"python -m venv {VENV_DIR}")
+    c.run(f"python3.11 -m venv {VENV_DIR}")
 
     python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
-    print("Installing requirements...")
-    c.run(f'"{python}" -u -m pip install -r "{os.path.join(BACKEND_DIR, "requirements.txt")}"')
-    print("Setup complete.")
+
+    print("Installing app requirements...")
+    c.run(f'"{python}" -u -m pip install -q -r "{os.path.join(BACKEND_DIR, "requirements.txt")}"')
+
+    print("Setup complete. Use venv-invoke/Scripts/python (or bin/python on Linux) to run manually.")
 
 
 @task
@@ -75,7 +77,9 @@ def install_reqs(c):
     if sys.prefix == sys.base_prefix:
         print("Error: activate a venv before running 'invoke install-reqs'.")
         return
-    c.run(f"python -u -m pip install -r {os.path.join(BACKEND_DIR, 'requirements.txt')}")
+
+    print("Installing app requirements...")
+    c.run(f"python3.11 -u -m pip install -q -r {os.path.join(BACKEND_DIR, 'requirements.txt')}")
 
 
 @task
@@ -85,9 +89,10 @@ def backend(c):
         print("Error: venv-invoke not found. Run 'invoke setup' first.")
         return
 
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
     print("Starting backend server...")
     os.chdir(BACKEND_DIR)
-    c.run("python -m app.app")
+    c.run(f'"{python}" -m app.app')
     os.chdir(ROOT_DIR)
 
 
@@ -107,9 +112,11 @@ def collect(c, limit=1):
     if not os.path.exists(DB_PATH):
         print(f"Error: {DB_PATH} not found.")
         return
-    print(f"Collecting (limit={limit})...")
+
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+    print(f"Starting data collection with recent video fetch limit: {limit}...")
     os.chdir(BACKEND_DIR)
-    c.run(f"python -u -m collection.Collection collect {limit}")
+    c.run(f'"{python}" -u -m collection.Collection collect {limit}')
     os.chdir(ROOT_DIR)
 
 
@@ -119,9 +126,11 @@ def collect_claims_only(c):
     if not os.path.exists(DB_PATH):
         print(f"Error: {DB_PATH} not found.")
         return
-    print("Collecting claims...")
+
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+    print("Starting claims-only data collection...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m collection.Collection collect_claims_only")
+    c.run(f'"{python}" -u -m collection.Collection collect_claims_only')
     os.chdir(ROOT_DIR)
 
 
@@ -131,9 +140,11 @@ def collect_narratives_only(c):
     if not os.path.exists(DB_PATH):
         print(f"Error: {DB_PATH} not found.")
         return
-    print("Collecting narratives...")
+
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+    print("Starting narrative-only data collection...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m collection.Collection collect_narratives_only")
+    c.run(f'"{python}" -u -m collection.Collection collect_narratives_only')
     os.chdir(ROOT_DIR)
 
 
@@ -143,9 +154,11 @@ def collect_comments_only(c):
     if not os.path.exists(DB_PATH):
         print(f"Error: {DB_PATH} not found.")
         return
-    print("Collecting comments...")
+
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+    print("Starting comment collection...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m collection.Collection collect_comments_only")
+    c.run(f'"{python}" -u -m collection.Collection collect_comments_only')
     os.chdir(ROOT_DIR)
 
 
@@ -155,9 +168,11 @@ def backfill_comments(c, limit=0):
     if not os.path.exists(DB_PATH):
         print(f"Error: {DB_PATH} not found.")
         return
-    print(f"Backfilling comments (limit={limit or 'all'})...")
+
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+    print(f"Starting comment backfill (limit: {limit if limit else 'all'})...")
     os.chdir(BACKEND_DIR)
-    c.run(f"python -u -m collection.Collection backfill_comments {limit}")
+    c.run(f'"{python}" -u -m collection.Collection backfill_comments {limit}')
     os.chdir(ROOT_DIR)
 
 
@@ -167,9 +182,11 @@ def analyze_comments(c):
     if not os.path.exists(DB_PATH):
         print(f"Error: {DB_PATH} not found.")
         return
-    print("Analysing comments...")
+
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+    print("Starting comment sentiment analysis...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m collection.Collection analyze_comments")
+    c.run(f'"{python}" -u -m collection.Collection analyze_comments')
     os.chdir(ROOT_DIR)
 
 
@@ -179,9 +196,11 @@ def migrate_db(c):
     if not os.path.exists(DB_PATH):
         print(f"Error: {DB_PATH} not found.")
         return
-    print("Running migrations...")
+
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+    print("Running database migrations...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m app.databases.migrate_add_comments")
+    c.run(f'"{python}" -u -m app.databases.migrate_add_comments')
     os.chdir(ROOT_DIR)
 
 
@@ -197,9 +216,10 @@ def reset_db(c):
         print("Reset cancelled.")
         return
 
-    print("Resetting dev database...")
+    python = os.path.join(VENV_DIR, "Scripts" if sys.platform == "win32" else "bin", "python")
+    print("Resetting the database...")
     os.chdir(BACKEND_DIR)
-    c.run("python -u -m collection.Collection reset")
+    c.run(f'"{python}" -u -m collection.Collection reset')
     os.chdir(ROOT_DIR)
 
 
@@ -209,19 +229,7 @@ def reset_db(c):
 
 @task(name="init-test-db")
 def init_test_db(c):
-    """
-    Drop, recreate, and seed yip_test.db.
-
-    Runs init_test_db.py as a PLAIN SCRIPT — not as a module — so Python
-    never executes app/__init__.py and never touches Config.py singletons.
-
-    What the script does:
-        1. Deletes yip_test.db if it exists
-        2. Creates a fresh SQLite database
-        3. Applies schema.sql (all tables + indexes)
-        4. Runs inlined migration DDL (same SQL as migrate_add_comments.py)
-        5. Inserts deterministic seed data for all tables
-    """
+    """Drop, recreate, and seed yip_test.db."""
     if not os.path.exists(INIT_TEST_DB_SCRIPT):
         print(
             f"Error: {INIT_TEST_DB_SCRIPT} not found.\n"
@@ -235,21 +243,7 @@ def init_test_db(c):
 
 @task(name="test")
 def run_tests(c, path="backend/tests", verbose=False):
-    """
-    Initialise the test database, then run pytest.
-
-    Flags:
-        --path PATH    Test file or directory to run (default: backend/tests)
-        --verbose      Pass -v to pytest
-
-    TESTING=1 is injected automatically so database.py and Config.py both
-    route get_db() to yip_test.db — no manual env setup needed.
-
-    Examples:
-        invoke test
-        invoke test --path backend/tests/test_routes.py
-        invoke test --verbose
-    """
+    """Initialise the test database then run pytest."""
     if not os.path.exists(INIT_TEST_DB_SCRIPT):
         print(
             f"Error: {INIT_TEST_DB_SCRIPT} not found.\n"

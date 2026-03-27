@@ -72,11 +72,12 @@ export async function checkHealth() {
 }
 
 /** POST /api/query/narrative_search */
-export async function narrativeSearch(queryText, limit = 10) {
+export async function narrativeSearch(queryText, limit = 10, signal = null) {
   const response = await fetch(`${API_BASE}/query/narrative_search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query_text: queryText, limit }),
+    signal,  // Pass AbortSignal to cancel the request
   });
 
   return handleResponse(response);

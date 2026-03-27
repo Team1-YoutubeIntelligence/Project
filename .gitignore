@@ -27,6 +27,7 @@ backend/app/databases/yip_test.db
 .env
 .env.local
 .env.production
+venv-invoke/
 
 # IDE
 .vscode/
