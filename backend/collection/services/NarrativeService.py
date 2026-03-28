@@ -100,7 +100,7 @@ class NarrativeService:
             narrative_output = self.groq.send_prompt(narrative_prompt)
             
             logger.debug("Generating title for synthesized narrative.")
-            narrative_label = self.groq.send_prompt(f"Create a short title for this narrative: {narrative_output}")
+            narrative_label = self.groq.send_prompt(f"Do not use any formatting, just plain text. Create a short title for this narrative: {narrative_output}")
             
             # Database Storage
             cursor.execute(
