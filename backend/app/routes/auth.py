@@ -96,8 +96,8 @@ def register():
     try:
         cur = conn.cursor()
         
-        # Check if username already exists
-        cur.execute("SELECT id FROM users WHERE username = ?", (username,))
+        # Check if username already exists (case-insensitive)
+        cur.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (username,))
         if cur.fetchone():
             return jsonify({"error": "Username already taken"}), 409
         
@@ -151,8 +151,8 @@ def login():
     try:
         cur = conn.cursor()
         
-        # Find user by username
-        cur.execute("SELECT id, username, password_hash FROM users WHERE username = ?", (username,))
+        # Find user by username (case-insensitive)
+        cur.execute("SELECT id, username, password_hash FROM users WHERE LOWER(username) = LOWER(?)", (username,))
         row = cur.fetchone()
         
         if not row:
