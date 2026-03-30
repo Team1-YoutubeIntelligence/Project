@@ -1,7 +1,8 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import "./App.css";
-import { queryChannel, narrativeSearch, ApiError, login, register, logout, getCurrentUser } from "./services/api";
+import { queryChannel, narrativeSearch, ApiError } from "./services/api";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "./AuthContext";
 import {
   compactNumber,
   formatDate,
@@ -45,33 +46,15 @@ export default function App() {
   const [activeSection, setActiveSection] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Auth state
-  const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  // Auth state from context
+  const { user, authLoading, logout } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
-
-  // Check auth on mount
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const currentUser = await getCurrentUser();
-        setUser(currentUser);
-      } catch (err) {
-        console.error("Auth check failed:", err);
-      } finally {
-        setAuthLoading(false);
-      }
-    };
-    checkAuth();
-  }, []);
 
   const handleLogout = async () => {
     await logout();
-    setUser(null);
   };
 
-  const handleAuthSuccess = (userData) => {
-    setUser(userData);
+  const handleAuthSuccess = () => {
     setShowAuthModal(false);
   };
 
@@ -1628,6 +1611,7 @@ function CommentBubble({ comment }) {
    AUTH MODAL
    ================================================================ */
 function AuthModal({ onClose, onSuccess }) {
+  const { login, register } = useAuth();
   const [mode, setMode] = useState("login"); // "login" or "register"
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -1662,13 +1646,12 @@ function AuthModal({ onClose, onSuccess }) {
     setLoading(true);
 
     try {
-      let data;
       if (mode === "login") {
-        data = await login(username.trim(), password);
+        await login(username.trim(), password);
       } else {
-        data = await register(username.trim(), password);
+        await register(username.trim(), password);
       }
-      onSuccess(data.user);
+      onSuccess();
     } catch (err) {
       if (err.status === 401) {
         setError("Invalid username or password");

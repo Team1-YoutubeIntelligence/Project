@@ -174,19 +174,26 @@ input  { font-family: var(--font); color: var(--text); }
 .header-search-btn:hover:not(:disabled) { background: var(--accent-dk); }
 .header-search-btn:disabled { opacity: 0.4; cursor: default; }
 
-.header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.header-right { 
+  display: flex; 
+  align-items: center; 
+  gap: 12px; 
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 16px;
+}
 
 .profile-btn {
-  width: 36px; height: 36px;
+  width: 38px; height: 38px;
   border-radius: 50%;
   background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--text-3);
-  transition: background 0.15s;
+  transition: background 0.15s, transform 0.15s;
 }
-.profile-btn:hover { background: var(--border); color: var(--text); }
+.profile-btn:hover { background: var(--border); color: var(--text); transform: scale(1.05); }
 
 /* ==========================================================================
    SIDEBAR
@@ -1930,13 +1937,14 @@ input  { font-family: var(--font); color: var(--text); }
   background: var(--accent);
   color: #fff;
   border: none;
-  padding: 9px 18px;
+  padding: 10px 20px;
   border-radius: var(--r-md);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
   font-size: 0.9rem;
   box-shadow: 0 2px 8px rgba(59, 130, 246, 0.25);
+  white-space: nowrap;
 }
 
 .login-btn:hover {
@@ -1946,28 +1954,30 @@ input  { font-family: var(--font); color: var(--text); }
 }
 
 .profile-btn.authenticated {
-  background: var(--accent);
-  border: none;
-  width: 36px;
-  height: 36px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dk) 100%);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
 }
 
 .profile-btn.authenticated:hover {
-  transform: scale(1.05);
-  background: var(--accent-dk);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+  transform: scale(1.08);
+  background: linear-gradient(135deg, var(--accent-dk) 0%, #1d4ed8 100%);
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.45);
 }
 
 .user-avatar {
   color: #fff;
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: 0.95rem;
+  text-transform: uppercase;
 }
 
 .user-menu-container {
@@ -1976,43 +1986,52 @@ input  { font-family: var(--font); color: var(--text); }
 
 .user-dropdown {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  min-width: 180px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  min-width: 200px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
   z-index: 1000;
   overflow: hidden;
+  animation: dropdown-slide 0.15s ease;
+}
+
+@keyframes dropdown-slide {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .user-dropdown-header {
-  padding: 14px 16px;
-  background: var(--accent-bg);
+  padding: 16px 18px;
+  background: linear-gradient(135deg, var(--accent-bg) 0%, rgba(59, 130, 246, 0.04) 100%);
   border-bottom: 1px solid var(--border);
 }
 
 .user-dropdown-name {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
+  font-size: 0.95rem;
 }
 
 .user-dropdown-divider {
   height: 1px;
   background: var(--border);
+  margin: 0 12px;
 }
 
 .user-dropdown-item {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
+  gap: 12px;
+  padding: 14px 18px;
   background: none;
   border: none;
   color: var(--text-2);
-  font-size: 0.875rem;
+  font-size: 0.9rem;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
   text-align: left;
@@ -2020,7 +2039,11 @@ input  { font-family: var(--font); color: var(--text); }
 
 .user-dropdown-item:hover {
   background: var(--bg);
-  color: var(--text);
+  color: var(--red);
+}
+
+.user-dropdown-item span {
+  font-size: 1.1rem;
 }
 
 /* Auth Modal */
