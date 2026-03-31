@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import "./App.css";
 import { queryChannel, narrativeSearch, ApiError } from "./services/api";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "./AuthContext";
 import {
   compactNumber,
   formatDate,
@@ -54,6 +55,18 @@ export default function App() {
         return next;
       });
     };
+
+  // Auth state from context
+  const { user, authLoading, logout } = useAuth();
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  const handleLogout = async () => {
+    await logout();
+  };
+
+  const handleAuthSuccess = () => {
+    setShowAuthModal(false);
+  };
 
   // Shared query state — header search and page search both use this
   const [channelInput, setChannelInput] = useState("");
@@ -121,6 +134,10 @@ export default function App() {
             onSearch={handleHeaderSearch}
             loading={loading}
             onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+            user={user}
+            authLoading={authLoading}
+            onLoginClick={() => setShowAuthModal(true)}
+            onLogout={handleLogout}
             darkMode={darkMode}
             onToggleDark={toggleDark}
         />
@@ -140,6 +157,13 @@ export default function App() {
             <Footer />
           </main>
         </div>
+
+        {showAuthModal && (
+            <AuthModal
+                onClose={() => setShowAuthModal(false)}
+                onSuccess={handleAuthSuccess}
+            />
+        )}
       </div>
   );
 }
@@ -147,8 +171,10 @@ export default function App() {
 /* ================================================================
    HEADER
    ================================================================ */
-function Header({ onSearch, loading, onToggleSidebar, darkMode, onToggleDark }) {
+function Header({ onSearch, loading, onToggleSidebar, user, authLoading, onLoginClick, onLogout, darkMode, onToggleDark }) {
   const [localInput, setLocalInput] = useState("");
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  
   const handleSubmit = (e) => {
     e.preventDefault();
     if (localInput.trim()) onSearch(localInput.trim());
@@ -178,6 +204,34 @@ function Header({ onSearch, loading, onToggleSidebar, darkMode, onToggleDark }) 
           </button>
         </form>
         <div className="header-right">
+          {authLoading ? (
+              <div className="auth-loading-spinner" />
+          ) : user ? (
+              <div className="user-menu-container">
+                <button 
+                    className="profile-btn authenticated" 
+                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    title={user.username}
+                >
+                  <span className="user-avatar">{user.username.charAt(0).toUpperCase()}</span>
+                </button>
+                {showUserMenu && (
+                    <div className="user-dropdown">
+                      <div className="user-dropdown-header">
+                        <span className="user-dropdown-name">{user.username}</span>
+                      </div>
+                      <div className="user-dropdown-divider" />
+                      <button className="user-dropdown-item" onClick={() => { setShowUserMenu(false); onLogout(); }}>
+                        <span>🚪</span> Logout
+                      </button>
+                    </div>
+                )}
+              </div>
+          ) : (
+              <button className="login-btn" onClick={onLoginClick}>
+                Login
+              </button>
+          )}
            <button className="profile-btn" onClick={onToggleDark} title={darkMode ? "Switch to light mode" : "Switch to dark mode"}>
             {darkMode ? (
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1572,6 +1626,149 @@ function CommentBubble({ comment }) {
               <span className="cmt-tox-val">{(comment.toxicity_score * 100).toFixed(0)}%</span>
             </div>
         )}
+      </div>
+  );
+}
+
+/* ================================================================
+   AUTH MODAL
+   ================================================================ */
+function AuthModal({ onClose, onSuccess }) {
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState("login"); // "login" or "register"
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!username.trim() || !password) {
+      setError("Username and password are required");
+      return;
+    }
+
+    if (mode === "register") {
+      if (username.trim().length < 3) {
+        setError("Username must be at least 3 characters");
+        return;
+      }
+      if (password.length < 6) {
+        setError("Password must be at least 6 characters");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match");
+        return;
+      }
+    }
+
+    setLoading(true);
+
+    try {
+      if (mode === "login") {
+        await login(username.trim(), password);
+      } else {
+        await register(username.trim(), password);
+      }
+      onSuccess();
+    } catch (err) {
+      if (err.status === 401) {
+        setError("Invalid username or password");
+      } else if (err.status === 409) {
+        setError("Username already taken");
+      } else if (err.message) {
+        setError(err.message);
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const switchMode = () => {
+    setMode(mode === "login" ? "register" : "login");
+    setError(null);
+    setPassword("");
+    setConfirmPassword("");
+  };
+
+  return (
+      <div className="auth-modal-overlay" onClick={onClose}>
+        <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
+          <button className="auth-modal-close" onClick={onClose}>×</button>
+          
+          <div className="auth-modal-header">
+            <span className="auth-modal-icon">◆</span>
+            <h2>{mode === "login" ? "Welcome Back" : "Create Account"}</h2>
+            <p>{mode === "login" ? "Sign in to your YIP account" : "Join the YouTube Intelligence Platform"}</p>
+          </div>
+
+          <form className="auth-form" onSubmit={handleSubmit}>
+            {error && (
+                <div className="auth-error">
+                  <span>⚠</span> {error}
+                </div>
+            )}
+
+            <div className="auth-field">
+              <label htmlFor="auth-username">Username</label>
+              <input
+                  id="auth-username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter your username"
+                  disabled={loading}
+                  autoComplete="username"
+              />
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="auth-password">Password</label>
+              <input
+                  id="auth-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  disabled={loading}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+              />
+            </div>
+
+            {mode === "register" && (
+                <div className="auth-field">
+                  <label htmlFor="auth-confirm-password">Confirm Password</label>
+                  <input
+                      id="auth-confirm-password"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm your password"
+                      disabled={loading}
+                      autoComplete="new-password"
+                  />
+                </div>
+            )}
+
+            <button type="submit" className="auth-submit-btn" disabled={loading}>
+              {loading ? "Please wait..." : mode === "login" ? "Sign In" : "Create Account"}
+            </button>
+          </form>
+
+          <div className="auth-switch">
+            {mode === "login" ? (
+                <>Don't have an account? <button onClick={switchMode}>Sign up</button></>
+            ) : (
+                <>Already have an account? <button onClick={switchMode}>Sign in</button></>
+            )}
+          </div>
+        </div>
       </div>
   );
 }

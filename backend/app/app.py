@@ -19,6 +19,12 @@ Route Structure:
                                 GET  /api/video/<id>/comments
                                 GET  /api/video/<id>/comment_sentiment
                                 GET  /api/comments/stats
+    app/routes/auth.py          POST /api/auth/login
+                                POST /api/auth/logout
+                                POST /api/auth/register
+                                GET  /api/auth/me 
+                                
+
 
 Shared Utilities:
     app/database.py             get_db() - opens a SQLite connection
@@ -60,6 +66,7 @@ def create_app() -> Flask:
     from app.routes.query import query_bp
     from app.routes.narrative_search import narrative_search_bp
     from app.routes.comments import comments_bp
+    from app.routes.auth import auth_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(channels_bp)
@@ -70,6 +77,8 @@ def create_app() -> Flask:
     app.register_blueprint(query_bp)
     app.register_blueprint(narrative_search_bp)
     app.register_blueprint(comments_bp)
+    app.register_blueprint(auth_bp)
+
 
 
     return app
