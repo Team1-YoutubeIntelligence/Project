@@ -10,3 +10,5 @@ youtube_transcript_api==1.2.4
 invoke==2.2.1
 groq==1.0.0
 chromadb==1.5.2
+bcrypt==4.2.0
+PyJWT==2.9.0
