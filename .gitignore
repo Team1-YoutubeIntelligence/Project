@@ -17,6 +17,7 @@ frontend/dist/
 # Database
 *.db
 backend/app/databases/chroma_db/
+backend/app/databases/yip_test.db
 
 
 # Transcripts
@@ -26,6 +27,7 @@ backend/app/databases/chroma_db/
 .env
 .env.local
 .env.production
+venv-invoke/
 
 # IDE
 .vscode/
