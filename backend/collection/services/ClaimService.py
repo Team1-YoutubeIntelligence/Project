@@ -1,5 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor
-import threading
 import sqlite3
 import os
 import json
@@ -98,6 +96,11 @@ class ClaimService:
         full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
         token_count = count_tokens(full_prompt)
         logger.info(f"Prompt token count: {token_count} tokens (transcript: {count_tokens(transcript_text)} tokens)")
+        # Groq TPM limit (8000) includes input + max_completion_tokens (2048)
+        # Using cl100k_base tokenizer which may undercount, so be conservative
+        if(token_count > 5000):
+            logger.warning("Transcript is too long for LLM processing. Skipping.")
+            return []
         logger.debug("Sending transcript to LLM for claim extraction.")
         logger.info(full_prompt)
         try:
@@ -153,45 +156,6 @@ class ClaimService:
         logger.info(f"Successfully extracted {len(result)} valid claims from LLM response.")
         return result
 
-    def _process_transcripts_threaded(self, transcript_id, video_id, transcript_text):
-        thread_id = threading.get_ident()
-        start_time = time.time()
-        logger.info(f"Thread {thread_id}: Starting claim extraction for transcript {transcript_id} (video: {video_id}).")
-
-        try:
-            claims = self._extract_claims_with_llm(transcript_text)
-            logger.info(f"Thread {thread_id}: Extracted {len(claims)} claims for transcript {transcript_id} in {time.time() - start_time:.2f}s.")
-        except Exception as e:
-            logger.error(f"Thread {thread_id}: LLM processing failed for transcript {transcript_id}: {e}", exc_info=True)
-            return
-
-        conn = None
-        try:
-            conn = sqlite3.connect(DB_PATH)
-            cursor = conn.cursor()
-            
-            for claim in claims:
-                cursor.execute("""
-                    INSERT OR IGNORE INTO claims (video_id, claim_text, sentiment, toxicity)
-                    VALUES (?, ?, ?, ?)
-                """, (video_id, claim["claim_text"], claim["sentiment"], claim["toxicity"]))
-
-            cursor.execute("""
-                UPDATE transcripts SET are_claims_extracted = 1 WHERE id = ?
-            """, (transcript_id,))
-
-            conn.commit()
-            duration = time.time() - start_time
-            logger.info(f"Thread {thread_id}: Successfully committed {len(claims)} claims for transcript {transcript_id}. Total time: {duration:.2f}s.")
-        except sqlite3.Error as e:
-            logger.error(f"Thread {thread_id}: Database error for transcript {transcript_id}: {e}", exc_info=True)
-            if conn:
-                conn.rollback()
-                logger.warning(f"Thread {thread_id}: Transaction rolled back for transcript {transcript_id}.")
-        finally:
-            if conn:
-                conn.close()
-
     def _process_transcript(self, conn: sqlite3.Connection, transcript_id: int, video_id: str, transcript_text: str) -> bool:
         """
         Atomically extract claims from one transcript and mark it as processed.
@@ -229,8 +193,14 @@ class ClaimService:
             logger.warning(f"Transaction rolled back for transcript {transcript_id}.")
             return False
 
-    def extract_claims_from_transcripts_with_no_claims(self) -> None:
-        """For each unprocessed transcript, extract claims and mark it done — one transaction per transcript."""
+    def extract_claims_from_transcripts_with_no_claims(self, tpm_limit: int = 6000) -> None:
+        """
+        For each unprocessed transcript, extract claims and mark it done.
+        Uses single-threaded processing with TPM rate limiting.
+        
+        Args:
+            tpm_limit: Maximum tokens per minute (default 6000, conservative for Groq's 8000 limit)
+        """
         logger.info("Starting claim extraction process for unprocessed transcripts.")
         try:
             conn = sqlite3.connect(DB_PATH)
@@ -240,7 +210,6 @@ class ClaimService:
                 WHERE are_claims_extracted = 0
                   AND transcript_text IS NOT NULL
             """).fetchall()
-            conn.close()
             logger.info(f"Found {len(transcripts)} transcripts to process.")
         except sqlite3.Error as e:
             logger.error(f"Failed to fetch transcripts from database: {e}", exc_info=True)
@@ -248,33 +217,67 @@ class ClaimService:
 
         if not transcripts:
             logger.info("No new transcripts to process for claims.")
+            conn.close()
             return
 
-        # MULTI THREADED VERSION
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            futures = []
-            for i, (transcript_id, video_id, transcript_text) in enumerate(transcripts):
-                # Rate limit the submission of tasks to avoid overwhelming the API
-                if i > 0:
-                    logger.debug(f"Waiting 3s before dispatching next transcript to thread pool...")
-                    time.sleep(3)
-                
-                logger.info(f"Submitting transcript {transcript_id} (video: {video_id}) for processing.")
-                futures.append(executor.submit(self._process_transcripts_threaded, transcript_id, video_id, transcript_text))
-
-            # Wait for all threads to complete
-            logger.info(f"All {len(futures)} transcripts have been submitted. Waiting for completion.")
-            for future in futures:
-                try:
-                    future.result()  # Blocks until the thread is done, and raises exceptions if any occurred
-                except Exception as e:
-                    logger.error(f"A thread raised an unhandled exception: {e}", exc_info=True)
+        # TPM tracking: list of (timestamp, token_count) tuples
+        token_usage_log: list[tuple[float, int]] = []
+        max_completion_tokens = self.groq.max_completion_tokens  # 2048
         
-        logger.info("Claim extraction process finished.")
+        def get_tokens_used_last_minute() -> int:
+            """Sum tokens used in the last 60 seconds, pruning old entries."""
+            nonlocal token_usage_log
+            now = time.time()
+            cutoff = now - 60
+            # Prune old entries
+            token_usage_log = [(ts, tokens) for ts, tokens in token_usage_log if ts > cutoff]
+            return sum(tokens for _, tokens in token_usage_log)
+
+        processed = 0
+        skipped = 0
+        
+        for transcript_id, video_id, transcript_text in transcripts:
+            full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
+            input_tokens = count_tokens(full_prompt)
+            estimated_total = input_tokens + max_completion_tokens
+            
+            # Skip transcripts that can never fit in TPM limit (even with 0 tokens used)
+            if estimated_total > tpm_limit:
+                logger.warning(f"Transcript {transcript_id} too large ({estimated_total} estimated tokens > {tpm_limit} TPM limit). Skipping.")
+                skipped += 1
+                continue
+            
+            # Wait if we'd exceed TPM limit
+            while True:
+                tokens_used = get_tokens_used_last_minute()
+                if tokens_used + estimated_total <= tpm_limit:
+                    break
+                
+                wait_time = 5  # Check every 5 seconds
+                logger.info(f"TPM limit approaching ({tokens_used}/{tpm_limit} used). "
+                           f"Waiting {wait_time}s before processing transcript {transcript_id}...")
+                time.sleep(wait_time)
+            
+            # Process the transcript
+            logger.info(f"Processing transcript {transcript_id} (video: {video_id}). "
+                       f"Estimated tokens: {estimated_total}, TPM used: {get_tokens_used_last_minute()}/{tpm_limit}")
+            
+            success = self._process_transcript(conn, transcript_id, video_id, transcript_text)
+            
+            if success:
+                # Log token usage (use estimated since we don't get actual from API)
+                token_usage_log.append((time.time(), estimated_total))
+                processed += 1
+                logger.info(f"Transcript {transcript_id} processed successfully. "
+                           f"Progress: {processed}/{len(transcripts) - skipped}")
+            else:
+                logger.warning(f"Transcript {transcript_id} failed to process.")
+        
+        conn.close()
+        logger.info(f"Claim extraction finished. Processed: {processed}, Skipped: {skipped}, Total: {len(transcripts)}")
 
 
-
-
-def extract_claims_from_transcripts_with_no_claims() -> None:
+def extract_claims_from_transcripts_with_no_claims(tpm_limit: int = 6000) -> None:
+    """Extract claims from unprocessed transcripts with TPM rate limiting."""
     service = ClaimService()
-    service.extract_claims_from_transcripts_with_no_claims()
+    service.extract_claims_from_transcripts_with_no_claims(tpm_limit)

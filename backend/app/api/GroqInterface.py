@@ -2,12 +2,12 @@ from Config import GROQ_API
 from groq import Groq
 
 class GroqInterface:
-    def __init__(self):
+    def __init__(self, max_completion_tokens: int = 2048):
         self.api_key = GROQ_API
         #print (self.api_key)
         self.client = Groq(api_key=self.api_key)
-        self.model = "llama-3.3-70b-versatile"
-        self.max_completion_tokens = 8192
+        self.model = "openai/gpt-oss-120b"
+        self.max_completion_tokens = max_completion_tokens  # TPM limit includes this!
         if not self.api_key:
             raise ValueError("API Key missing. Set GROQ_API_KEY in your system variables.")
     
