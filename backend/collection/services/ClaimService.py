@@ -8,6 +8,16 @@ import logging
 #from app.api.gemini_interface import GeminiInterface
 from app.api.GroqInterface import GroqInterface
 
+try:
+    import tiktoken
+    _encoding = tiktoken.get_encoding("cl100k_base")
+    def count_tokens(text: str) -> int:
+        return len(_encoding.encode(text))
+except ImportError:
+    def count_tokens(text: str) -> int:
+        # Rough approximation: ~4 chars per token
+        return len(text) // 4
+
 
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
@@ -84,11 +94,14 @@ class ClaimService:
         """Call the LLM and parse its JSON response into a list of claim dicts.
         Each dict has: claim_text (str), sentiment (float), toxicity (float).
         Raises on any failure so the caller can abort the transaction."""
+
+        full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
+        token_count = count_tokens(full_prompt)
+        logger.info(f"Prompt token count: {token_count} tokens (transcript: {count_tokens(transcript_text)} tokens)")
         logger.debug("Sending transcript to LLM for claim extraction.")
+        logger.info(full_prompt)
         try:
-            raw = self.groq.send_prompt(
-                CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
-            )
+            raw = self.groq.send_prompt(full_prompt)
             logger.debug("LLM response received.")
         except Exception as e:
             logger.error(f"LLM API call failed: {e}", exc_info=True)
@@ -238,7 +251,7 @@ class ClaimService:
             return
 
         # MULTI THREADED VERSION
-        with ThreadPoolExecutor(max_workers=5) as executor:
+        with ThreadPoolExecutor(max_workers=1) as executor:
             futures = []
             for i, (transcript_id, video_id, transcript_text) in enumerate(transcripts):
                 # Rate limit the submission of tasks to avoid overwhelming the API

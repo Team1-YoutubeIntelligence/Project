@@ -6,8 +6,8 @@ class GroqInterface:
         self.api_key = GROQ_API
         #print (self.api_key)
         self.client = Groq(api_key=self.api_key)
-        self.model = "openai/gpt-oss-20b"
-        self.max_completion_tokens = 10024
+        self.model = "llama-3.3-70b-versatile"
+        self.max_completion_tokens = 8192
         if not self.api_key:
             raise ValueError("API Key missing. Set GROQ_API_KEY in your system variables.")
     

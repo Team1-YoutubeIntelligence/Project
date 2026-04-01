@@ -1,0 +1,469 @@
+"""
+Admin routes for the data collection control panel.
+All routes are protected and require authentication.
+"""
+import os
+import logging
+from flask import Blueprint, jsonify, request
+
+from app.database import get_db
+from app.routes.auth import require_auth
+
+logger = logging.getLogger(__name__)
+
+admin_bp = Blueprint("admin", __name__)
+
+# Path to collection log file
+COLLECTION_LOG_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "..", "collection", "collection.log"
+)
+
+
+@admin_bp.get("/api/admin/pipeline-status")
+@require_auth
+def get_pipeline_status(user_id, username):
+    """
+    GET /api/admin/pipeline-status
+    Returns counts for each stage of the data collection pipeline.
+    """
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        
+        # Channels
+        cur.execute("SELECT COUNT(*) FROM channels")
+        total_channels = cur.fetchone()[0]
+        
+        # Videos
+        cur.execute("SELECT COUNT(*) FROM videos")
+        total_videos = cur.fetchone()[0]
+        
+        # Transcripts total
+        cur.execute("SELECT COUNT(*) FROM transcripts")
+        total_transcripts = cur.fetchone()[0]
+        
+        # Transcripts with claims extracted
+        cur.execute("SELECT COUNT(*) FROM transcripts WHERE are_claims_extracted = 1")
+        transcripts_with_claims = cur.fetchone()[0]
+        
+        # Transcripts with narratives extracted
+        cur.execute("SELECT COUNT(*) FROM transcripts WHERE are_narratives_extracted = 1")
+        transcripts_with_narratives = cur.fetchone()[0]
+        
+        # Claims total
+        cur.execute("SELECT COUNT(*) FROM claims")
+        total_claims = cur.fetchone()[0]
+        
+        # Narratives total
+        cur.execute("SELECT COUNT(*) FROM narratives")
+        total_narratives = cur.fetchone()[0]
+        
+        # Comments
+        cur.execute("SELECT COUNT(*) FROM comments")
+        total_comments = cur.fetchone()[0]
+        
+        return jsonify({
+            "pipeline": {
+                "channels": {
+                    "total": total_channels,
+                    "processed": total_channels,
+                    "pending": 0,
+                    "failed": 0
+                },
+                "videos": {
+                    "total": total_videos,
+                    "processed": total_videos,
+                    "pending": 0,
+                    "failed": 0
+                },
+                "transcripts": {
+                    "total": total_transcripts,
+                    "processed": transcripts_with_claims,
+                    "pending": total_transcripts - transcripts_with_claims,
+                    "failed": 0
+                },
+                "claims": {
+                    "total": total_claims,
+                    "processed": total_claims,
+                    "pending": 0,
+                    "failed": 0
+                },
+                "narratives": {
+                    "total": total_narratives,
+                    "processed": transcripts_with_narratives,
+                    "pending": total_transcripts - transcripts_with_narratives,
+                    "failed": 0
+                }
+            },
+            "summary": {
+                "total_channels": total_channels,
+                "total_videos": total_videos,
+                "total_transcripts": total_transcripts,
+                "total_claims": total_claims,
+                "total_narratives": total_narratives,
+                "total_comments": total_comments
+            }
+        }), 200
+        
+    except Exception as e:
+        logger.exception("Error fetching pipeline status")
+        return jsonify({"error": "Failed to fetch pipeline status", "detail": str(e)}), 500
+    finally:
+        conn.close()
+
+
+@admin_bp.get("/api/admin/pending-claims")
+@require_auth
+def get_pending_claims(user_id, username):
+    """
+    GET /api/admin/pending-claims
+    Returns transcripts that have NOT had claims extracted yet.
+    Query params:
+        - limit: max number of results (default 50)
+    """
+    limit = request.args.get("limit", 50, type=int)
+    limit = min(limit, 200)  # Cap at 200
+    
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        
+        cur.execute("""
+            SELECT 
+                t.id as transcript_id,
+                t.video_id,
+                v.title as video_title,
+                v.channel_id,
+                c.name as channel_name,
+                LENGTH(t.transcript_text) as transcript_length,
+                t.chunk_index
+            FROM transcripts t
+            JOIN videos v ON t.video_id = v.video_id
+            JOIN channels c ON v.channel_id = c.channel_id
+            WHERE t.are_claims_extracted = 0
+            ORDER BY t.id DESC
+            LIMIT ?
+        """, (limit,))
+        
+        rows = cur.fetchall()
+        
+        # Also get total count
+        cur.execute("SELECT COUNT(*) FROM transcripts WHERE are_claims_extracted = 0")
+        total_pending = cur.fetchone()[0]
+        
+        results = []
+        for row in rows:
+            results.append({
+                "transcript_id": row["transcript_id"],
+                "video_id": row["video_id"],
+                "video_title": row["video_title"],
+                "channel_id": row["channel_id"],
+                "channel_name": row["channel_name"],
+                "transcript_length": row["transcript_length"],
+                "chunk_index": row["chunk_index"]
+            })
+        
+        return jsonify({
+            "pending_claims": results,
+            "total_pending": total_pending,
+            "returned": len(results)
+        }), 200
+        
+    except Exception as e:
+        logger.exception("Error fetching pending claims")
+        return jsonify({"error": "Failed to fetch pending claims", "detail": str(e)}), 500
+    finally:
+        conn.close()
+
+
+@admin_bp.get("/api/admin/pending-narratives")
+@require_auth
+def get_pending_narratives(user_id, username):
+    """
+    GET /api/admin/pending-narratives
+    Returns transcripts that have NOT had narratives extracted yet.
+    Query params:
+        - limit: max number of results (default 50)
+    """
+    limit = request.args.get("limit", 50, type=int)
+    limit = min(limit, 200)  # Cap at 200
+    
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        
+        cur.execute("""
+            SELECT 
+                t.id as transcript_id,
+                t.video_id,
+                v.title as video_title,
+                v.channel_id,
+                c.name as channel_name,
+                LENGTH(t.transcript_text) as transcript_length,
+                t.chunk_index,
+                t.are_claims_extracted
+            FROM transcripts t
+            JOIN videos v ON t.video_id = v.video_id
+            JOIN channels c ON v.channel_id = c.channel_id
+            WHERE t.are_narratives_extracted = 0
+            ORDER BY t.id DESC
+            LIMIT ?
+        """, (limit,))
+        
+        rows = cur.fetchall()
+        
+        # Also get total count
+        cur.execute("SELECT COUNT(*) FROM transcripts WHERE are_narratives_extracted = 0")
+        total_pending = cur.fetchone()[0]
+        
+        results = []
+        for row in rows:
+            results.append({
+                "transcript_id": row["transcript_id"],
+                "video_id": row["video_id"],
+                "video_title": row["video_title"],
+                "channel_id": row["channel_id"],
+                "channel_name": row["channel_name"],
+                "transcript_length": row["transcript_length"],
+                "chunk_index": row["chunk_index"],
+                "has_claims": row["are_claims_extracted"] == 1
+            })
+        
+        return jsonify({
+            "pending_narratives": results,
+            "total_pending": total_pending,
+            "returned": len(results)
+        }), 200
+        
+    except Exception as e:
+        logger.exception("Error fetching pending narratives")
+        return jsonify({"error": "Failed to fetch pending narratives", "detail": str(e)}), 500
+    finally:
+        conn.close()
+
+
+@admin_bp.get("/api/admin/recent-claims")
+@require_auth
+def get_recent_claims(user_id, username):
+    """
+    GET /api/admin/recent-claims
+    Returns the most recently extracted claims.
+    Query params:
+        - limit: max number of results (default 20)
+    """
+    limit = request.args.get("limit", 20, type=int)
+    limit = min(limit, 100)
+    
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        
+        cur.execute("""
+            SELECT 
+                cl.id,
+                cl.claim_text,
+                cl.sentiment,
+                cl.toxicity,
+                cl.timestamp,
+                cl.video_id,
+                v.title as video_title,
+                c.name as channel_name
+            FROM claims cl
+            JOIN videos v ON cl.video_id = v.video_id
+            JOIN channels c ON v.channel_id = c.channel_id
+            ORDER BY cl.id DESC
+            LIMIT ?
+        """, (limit,))
+        
+        rows = cur.fetchall()
+        
+        results = []
+        for row in rows:
+            results.append({
+                "id": row["id"],
+                "claim_text": row["claim_text"],
+                "sentiment": row["sentiment"],
+                "toxicity": row["toxicity"],
+                "timestamp": row["timestamp"],
+                "video_id": row["video_id"],
+                "video_title": row["video_title"],
+                "channel_name": row["channel_name"]
+            })
+        
+        return jsonify({
+            "claims": results,
+            "returned": len(results)
+        }), 200
+        
+    except Exception as e:
+        logger.exception("Error fetching recent claims")
+        return jsonify({"error": "Failed to fetch recent claims", "detail": str(e)}), 500
+    finally:
+        conn.close()
+
+
+@admin_bp.get("/api/admin/collection-logs")
+@require_auth
+def get_collection_logs(user_id, username):
+    """
+    GET /api/admin/collection-logs
+    Returns the most recent lines from the collection.log file.
+    Query params:
+        - lines: number of lines to return (default 100, max 500)
+    """
+    lines_requested = request.args.get("lines", 100, type=int)
+    lines_requested = min(lines_requested, 500)
+    
+    try:
+        if not os.path.exists(COLLECTION_LOG_PATH):
+            return jsonify({
+                "logs": [],
+                "total_lines": 0,
+                "returned": 0,
+                "message": "Log file does not exist yet"
+            }), 200
+        
+        # Read the log file
+        with open(COLLECTION_LOG_PATH, "r", encoding="utf-8", errors="replace") as f:
+            all_lines = f.readlines()
+        
+        total_lines = len(all_lines)
+        
+        # Get the last N lines
+        recent_lines = all_lines[-lines_requested:] if lines_requested < total_lines else all_lines
+        
+        # Parse log lines (Python logger format: timestamp - level - module - message)
+        parsed_logs = []
+        for i, line in enumerate(recent_lines):
+            line = line.strip()
+            if not line:
+                continue
+                
+            # Try to parse standard Python logging format
+            # Format: 2026-04-01 14:32:15,123 - INFO - module - message
+            parsed = parse_log_line(line)
+            parsed["line_number"] = total_lines - len(recent_lines) + i + 1
+            parsed_logs.append(parsed)
+        
+        return jsonify({
+            "logs": parsed_logs,
+            "total_lines": total_lines,
+            "returned": len(parsed_logs)
+        }), 200
+        
+    except Exception as e:
+        logger.exception("Error reading collection logs")
+        return jsonify({"error": "Failed to read collection logs", "detail": str(e)}), 500
+
+
+def parse_log_line(line: str) -> dict:
+    """
+    Parse a Python logger-formatted log line into structured data.
+    Expected format: YYYY-MM-DD HH:MM:SS,mmm - LEVEL - module - message
+    Falls back to raw line if parsing fails.
+    """
+    result = {
+        "raw": line,
+        "timestamp": None,
+        "level": "INFO",
+        "module": None,
+        "message": line
+    }
+    
+    try:
+        # Try splitting by " - " delimiter
+        parts = line.split(" - ", 3)
+        
+        if len(parts) >= 4:
+            result["timestamp"] = parts[0].strip()
+            result["level"] = parts[1].strip().upper()
+            result["module"] = parts[2].strip()
+            result["message"] = parts[3].strip()
+        elif len(parts) == 3:
+            result["timestamp"] = parts[0].strip()
+            result["level"] = parts[1].strip().upper()
+            result["message"] = parts[2].strip()
+        elif len(parts) == 2:
+            # Could be "timestamp - message" or "level - message"
+            first_part = parts[0].strip()
+            if first_part.upper() in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
+                result["level"] = first_part.upper()
+                result["message"] = parts[1].strip()
+            else:
+                result["timestamp"] = first_part
+                result["message"] = parts[1].strip()
+    except Exception:
+        # If parsing fails, just return the raw line
+        pass
+    
+    return result
+
+
+@admin_bp.get("/api/admin/stats")
+@require_auth
+def get_admin_stats(user_id, username):
+    """
+    GET /api/admin/stats
+    Returns aggregated statistics for the admin dashboard.
+    """
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        
+        stats = {}
+        
+        # Total counts
+        cur.execute("SELECT COUNT(*) FROM channels")
+        stats["total_channels"] = cur.fetchone()[0]
+        
+        cur.execute("SELECT COUNT(*) FROM videos")
+        stats["total_videos"] = cur.fetchone()[0]
+        
+        cur.execute("SELECT COUNT(*) FROM transcripts")
+        stats["total_transcripts"] = cur.fetchone()[0]
+        
+        cur.execute("SELECT COUNT(*) FROM claims")
+        stats["total_claims"] = cur.fetchone()[0]
+        
+        cur.execute("SELECT COUNT(*) FROM narratives")
+        stats["total_narratives"] = cur.fetchone()[0]
+        
+        cur.execute("SELECT COUNT(*) FROM comments")
+        stats["total_comments"] = cur.fetchone()[0]
+        
+        # Pending counts
+        cur.execute("SELECT COUNT(*) FROM transcripts WHERE are_claims_extracted = 0")
+        stats["pending_claim_extraction"] = cur.fetchone()[0]
+        
+        cur.execute("SELECT COUNT(*) FROM transcripts WHERE are_narratives_extracted = 0")
+        stats["pending_narrative_extraction"] = cur.fetchone()[0]
+        
+        cur.execute("SELECT COUNT(*) FROM videos WHERE are_comments_scraped = 0")
+        stats["pending_comment_scraping"] = cur.fetchone()[0]
+        
+        # Calculate processing rates
+        total_transcripts = stats["total_transcripts"]
+        if total_transcripts > 0:
+            stats["claim_extraction_rate"] = round(
+                (total_transcripts - stats["pending_claim_extraction"]) / total_transcripts * 100, 1
+            )
+            stats["narrative_extraction_rate"] = round(
+                (total_transcripts - stats["pending_narrative_extraction"]) / total_transcripts * 100, 1
+            )
+        else:
+            stats["claim_extraction_rate"] = 0
+            stats["narrative_extraction_rate"] = 0
+        
+        # Average sentiment and toxicity from claims
+        cur.execute("SELECT AVG(sentiment), AVG(toxicity) FROM claims")
+        row = cur.fetchone()
+        stats["avg_sentiment"] = round(row[0] or 0, 3)
+        stats["avg_toxicity"] = round(row[1] or 0, 3)
+        
+        return jsonify(stats), 200
+        
+    except Exception as e:
+        logger.exception("Error fetching admin stats")
+        return jsonify({"error": "Failed to fetch admin stats", "detail": str(e)}), 500
+    finally:
+        conn.close()
