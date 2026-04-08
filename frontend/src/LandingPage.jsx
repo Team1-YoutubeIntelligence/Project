@@ -1,12 +1,23 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "./AuthContext";
 import "./Landing.css";
 
 export default function LandingPage({ onEnter }) {
-  const [showSignUp, setShowSignUp] = useState(false);
-  const [email, setEmail] = useState("");
-  const [signedUp, setSignedUp] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const navigate = useNavigate();
+  const { user, authLoading, logout } = useAuth();
+
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
+  useEffect(() => { document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light"); }, [darkMode]);
+
+  const toggleDark = () => {
+    setDarkMode(prev => {
+      const next = !prev;
+      localStorage.setItem("theme", next ? "dark" : "light");
+      return next;
+    });
+  };
 
   // Works whether called from App (onEnter prop) or AppRouter (navigate)
   const goToDashboard = () => {
@@ -22,9 +33,8 @@ export default function LandingPage({ onEnter }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleSignUp = (e) => {
-    e.preventDefault();
-    if (email.trim()) setSignedUp(true);
+  const handleAuthSuccess = () => {
+    setShowAuthModal(false);
   };
 
   return (
@@ -44,8 +54,31 @@ export default function LandingPage({ onEnter }) {
             <a href="#" onClick={(e) => { e.preventDefault(); goToDashboard(); }}>Dashboard</a>
           </nav>
           <div className="lp-nav-actions">
-            <button className="lp-btn-ghost" onClick={() => setShowSignUp(true)}>Sign In</button>
-            <button className="lp-btn-primary" onClick={() => setShowSignUp(true)}>Get Started</button>
+            <button className="lp-btn-ghost" onClick={toggleDark} title={darkMode ? "Switch to light mode" : "Switch to dark mode"}>
+              {darkMode ? (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                </svg>
+              ) : (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+              )}
+            </button>
+            {authLoading ? (
+              <div className="lp-auth-loading" />
+            ) : user ? (
+              <>
+                <span className="lp-user-greeting">Welcome, {user.username}</span>
+                <button className="lp-btn-ghost" onClick={logout}>Logout</button>
+                <button className="lp-btn-primary" onClick={goToDashboard}>Dashboard</button>
+              </>
+            ) : (
+              <>
+                <button className="lp-btn-ghost" onClick={() => setShowAuthModal(true)}>Sign In</button>
+                <button className="lp-btn-primary" onClick={() => setShowAuthModal(true)}>Get Started</button>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -250,64 +283,170 @@ export default function LandingPage({ onEnter }) {
         </div>
       </footer>
 
-      {/* ── SIGN UP MODAL ──────────────────────────────────── */}
-      {showSignUp && (
-        <div className="lp-modal-overlay" onClick={() => setShowSignUp(false)}>
-          <div className="lp-modal" onClick={e => e.stopPropagation()}>
-            <button className="lp-modal-close" onClick={() => setShowSignUp(false)}>✕</button>
-            {signedUp ? (
-              <div className="lp-modal-success">
-                <div className="lp-success-icon">✓</div>
-                <h3>You're on the list!</h3>
-                <p>We'll reach out when accounts go live. In the meantime, explore the dashboard.</p>
-                <button className="lp-btn-primary lp-btn-lg" onClick={() => { setShowSignUp(false); goToDashboard(); }}>
-                  Go to Dashboard
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="lp-modal-header">
-                  <span className="lp-brand-icon" style={{fontSize:"22px"}}>◆</span>
-                  <h3>Create your account</h3>
-                  <p>Join the waitlist or sign in when available.</p>
-                </div>
-                <form className="lp-modal-form" onSubmit={handleSignUp}>
-                  <div className="lp-field">
-                    <label>Full Name</label>
-                    <input type="text" placeholder="Jane Smith" required />
-                  </div>
-                  <div className="lp-field">
-                    <label>Email</label>
-                    <input
-                      type="email"
-                      placeholder="jane@example.com"
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="lp-field">
-                    <label>Password</label>
-                    <input type="password" placeholder="••••••••" required />
-                  </div>
-                  <button type="submit" className="lp-btn-primary lp-btn-lg" style={{width:"100%"}}>
-                    Create Account
-                  </button>
-                </form>
-                <div className="lp-modal-divider"><span>or</span></div>
-                <button
-                  className="lp-btn-outline lp-btn-lg"
-                  style={{width:"100%"}}
-                  onClick={() => { setShowSignUp(false); goToDashboard(); }}
-                >
-                  Continue without account
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+      {/* ── AUTH MODAL ──────────────────────────────────── */}
+      {showAuthModal && (
+        <LandingAuthModal
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={handleAuthSuccess}
+          goToDashboard={goToDashboard}
+        />
       )}
 
+    </div>
+  );
+}
+
+/* ================================================================
+   AUTH MODAL FOR LANDING PAGE
+   ================================================================ */
+function LandingAuthModal({ onClose, onSuccess, goToDashboard }) {
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState("login"); // "login" or "register"
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!username.trim() || !password) {
+      setError("Username and password are required");
+      return;
+    }
+
+    if (mode === "register") {
+      if (username.trim().length < 3) {
+        setError("Username must be at least 3 characters");
+        return;
+      }
+      if (password.length < 6) {
+        setError("Password must be at least 6 characters");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match");
+        return;
+      }
+    }
+
+    setLoading(true);
+
+    try {
+      if (mode === "login") {
+        await login(username.trim(), password);
+      } else {
+        await register(username.trim(), password);
+      }
+      onSuccess();
+    } catch (err) {
+      if (err.status === 401) {
+        setError("Invalid username or password");
+      } else if (err.status === 409) {
+        setError("Username already taken");
+      } else if (err.message) {
+        setError(err.message);
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const switchMode = () => {
+    setMode(mode === "login" ? "register" : "login");
+    setError(null);
+    setPassword("");
+    setConfirmPassword("");
+  };
+
+  return (
+    <div className="lp-modal-overlay" onClick={onClose}>
+      <div className="lp-modal" onClick={e => e.stopPropagation()}>
+        <button className="lp-modal-close" onClick={onClose}>✕</button>
+        
+        <div className="lp-modal-header">
+          <span className="lp-brand-icon" style={{fontSize:"22px"}}>◆</span>
+          <h3>{mode === "login" ? "Welcome Back" : "Create Account"}</h3>
+          <p>{mode === "login" ? "Sign in to your YIP account" : "Join the YouTube Intelligence Platform"}</p>
+        </div>
+
+        <form className="lp-modal-form" onSubmit={handleSubmit}>
+          {error && (
+            <div className="lp-auth-error">
+              <span>⚠</span> {error}
+            </div>
+          )}
+
+          <div className="lp-field">
+            <label>Username</label>
+            <input
+              type="text"
+              placeholder="Enter your username"
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              disabled={loading}
+              required
+            />
+          </div>
+
+          <div className="lp-field">
+            <label>Password</label>
+            <input
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              disabled={loading}
+              required
+            />
+          </div>
+
+          {mode === "register" && (
+            <div className="lp-field">
+              <label>Confirm Password</label>
+              <input
+                type="password"
+                placeholder="Confirm your password"
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                disabled={loading}
+                required
+              />
+            </div>
+          )}
+
+          <button 
+            type="submit" 
+            className="lp-btn-primary lp-btn-lg" 
+            style={{width:"100%"}}
+            disabled={loading}
+          >
+            {loading ? "Please wait..." : mode === "login" ? "Sign In" : "Create Account"}
+          </button>
+        </form>
+
+        <div className="lp-auth-switch">
+          {mode === "login" ? (
+            <>Don't have an account? <button type="button" onClick={switchMode}>Sign up</button></>
+          ) : (
+            <>Already have an account? <button type="button" onClick={switchMode}>Sign in</button></>
+          )}
+        </div>
+
+        <div className="lp-modal-divider"><span>or</span></div>
+        
+        <button
+          className="lp-btn-outline lp-btn-lg"
+          style={{width:"100%"}}
+          onClick={() => { onClose(); goToDashboard(); }}
+        >
+          Continue without account
+        </button>
+      </div>
     </div>
   );
 }

@@ -74,6 +74,10 @@ class NarrativeService:
     def _insert_claims_into_chroma(self, v_id: str, claims_data: List[Tuple]) -> None:
         # inserts claims into the unified ChromaDB collection with full metadata for attribution.
         
+        if not claims_data:
+            logger.debug(f"No claims to insert for video {v_id}, skipping ChromaDB upsert.")
+            return
+        
         c_ids = [str(c[0]) for c in claims_data]
         c_texts = [c[1] for c in claims_data]
         
@@ -193,15 +197,12 @@ class NarrativeService:
                 cursor.execute("SELECT id, claim_text, timestamp FROM claims WHERE video_id = ?", (v_id,))
                 claims_data = cursor.fetchall()
                 
-                # Narrative service now does cross-video narrative generation
-                """
+                # Skip videos with no claims
                 if not claims_data:
-                    logger.warning(f"Skipping video {v_id}: No claims found, though it was marked as ready.")
--                   # Mark as processed to avoid re-checking
+                    logger.warning(f"Skipping video {v_id}: No claims found.")
                     cursor.execute("UPDATE transcripts SET are_narratives_extracted = 1 WHERE video_id = ?", (v_id,))
                     conn.commit()
                     continue
-                """
 
                 try:
                     self._insert_claims_into_chroma(v_id, claims_data)

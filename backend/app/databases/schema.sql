@@ -105,3 +105,11 @@ CREATE TABLE IF NOT EXISTS narrative_topics (
 												FOREIGN KEY (narrative_id) REFERENCES narratives(id) ON DELETE CASCADE,
 												FOREIGN KEY (topic_id) REFERENCES topics(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS users (
+                                      id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                      username TEXT UNIQUE NOT NULL,
+                                      email TEXT UNIQUE,
+                                      password_hash TEXT NOT NULL,
+                                      created_at TEXT DEFAULT (datetime('now'))
+    );

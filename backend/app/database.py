@@ -1,11 +1,18 @@
-import os
 import sqlite3
-
-DATABASE_PATH = os.path.join(os.path.dirname(__file__), "databases", "yip.db")
+from Config import DATABASE_PATH
 
 
 def get_db():
-    """Open a new database connection with row factory enabled."""
+    """
+    Open a new SQLite connection.
+
+    The database file is determined by Config.DATABASE_PATH, which reads the
+    TESTING environment variable at import time:
+        TESTING=1  ->  yip_test.db
+        (unset)    ->  yip.db
+
+    All existing callers work without any changes.
+    """
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
