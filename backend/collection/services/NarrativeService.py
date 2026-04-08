@@ -13,6 +13,7 @@ import chromadb
 from chromadb.utils import embedding_functions
 import os
 import logging
+import json
 from typing import List, Tuple
 from app.api.GroqInterface import GroqInterface
 
@@ -29,6 +30,11 @@ class NarrativeService:
     def __init__(self) -> None:
         self.groq = GroqInterface()
         
+        self.standard_topics = [
+            "Technology", "Politics", "Finance", "Health", 
+            "Entertainment", "Sports", "Science", "Business", "Society"
+        ]
+        
         if not os.path.exists(CHROMA_PATH):
             os.makedirs(CHROMA_PATH, exist_ok=True)
             logger.info(f"Created directory at {CHROMA_PATH}") 
@@ -42,6 +48,28 @@ class NarrativeService:
             name="video_claims",
             embedding_function=self.emb_fn
         )
+        
+    def _classify_narrative_topics(self, title: str, description: str) -> List[str]:
+        # analyzes narrative summary to assign broad topics.
+        
+        prompt = (
+            f"Categorize the following narrative into one or more high-level topics. "
+            f"Use these standard categories: {', '.join(self.standard_topics)}. "
+            f"If it fits an 'Emerging Topic' not listed, you may propose one.\n\n"
+            f"Narrative Title: {title}\n"
+            f"Narrative Summary: {description}\n\n"
+            f"Return only a JSON list of strings. Example: ['Technology', 'Politics']"
+        )
+
+        try:
+            response = self.groq.send_prompt(prompt)
+            # clean response in case LLM adds markdown backticks
+            cleaned_response = response.strip().replace("```json", "").replace("```", "")
+            topics = json.loads(cleaned_response)
+            return topics if isinstance(topics, list) else [str(topics)]
+        except Exception as e:
+            logger.error(f"Classification failed: {e}")
+            return ["Uncategorized"]
 
     def _insert_claims_into_chroma(self, v_id: str, claims_data: List[Tuple]) -> None:
         # inserts claims into the unified ChromaDB collection with full metadata for attribution.
@@ -102,12 +130,30 @@ class NarrativeService:
             logger.debug("Generating title for synthesized narrative.")
             narrative_label = self.groq.send_prompt(f"Do not use any formatting, just plain text. Create a short title for this narrative: {narrative_output}")
             
+            assigned_topics = self._classify_narrative_topics(narrative_label, narrative_output)
+            
             # Database Storage
             cursor.execute(
                 "INSERT INTO narratives (narrative_label, description, claims_involved) VALUES (?, ?, ?)",
                 (narrative_label, narrative_output, len(c_ids))
             )
             new_narrative_id = cursor.lastrowid
+            
+            logger.debug(f"Saving Narrative Topics to database.")
+            for topic_name in set(assigned_topics): 
+                try:
+                    cursor.execute("INSERT OR IGNORE INTO topics (name) VALUES (?)", (topic_name,))
+                    cursor.execute("SELECT id FROM topics WHERE name = ?", (topic_name,))
+                    row = cursor.fetchone()
+                    
+                    if row:
+                        t_id = row[0]
+                        cursor.execute(
+                            "INSERT OR IGNORE INTO narrative_topics (narrative_id, topic_id) VALUES (?, ?)",
+                            (new_narrative_id, t_id)
+                        )
+                except Exception as e:
+                    logger.warning(f"Failed to link topic {topic_name}: {e}")
             
             map_entries = [(int(cid), new_narrative_id) for cid in c_ids]
             cursor.executemany(
@@ -307,6 +353,32 @@ class NarrativeService:
         finally:
             if conn:
                 conn.close()
+                
+    def backfill_narrative_topics(self) -> None:
+        """Technical Objective: Ensure existing narratives can be backfilled."""
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        
+        # Find narratives without entries in narrative_topics
+        cursor.execute("""
+            SELECT id, narrative_label, description FROM narratives
+            WHERE id NOT IN (SELECT narrative_id FROM narrative_topics)
+        """)
+        narratives_to_fix = cursor.fetchall()
+        
+        logger.info(f"Backfilling {len(narratives_to_fix)} narratives...")
+        
+        for n_id, label, desc in narratives_to_fix:
+            topics = self._classify_narrative_topics(label, desc)
+            for topic_name in topics:
+                cursor.execute("INSERT OR IGNORE INTO topics (name) VALUES (?)", (topic_name,))
+                cursor.execute("SELECT id FROM topics WHERE name = ?", (topic_name,))
+                t_id = cursor.fetchone()[0]
+                cursor.execute("INSERT INTO narrative_topics (narrative_id, topic_id) VALUES (?, ?)", (n_id, t_id))
+            conn.commit()
+            logger.info(f"Backfilled narrative {n_id} with topics: {topics}")
+        
+        conn.close()
  
 
 def extract_narratives_from_transcripts_with_no_narratives() -> None:

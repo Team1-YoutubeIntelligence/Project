@@ -49,6 +49,8 @@ class Collection:
         cursor.execute("DELETE FROM narratives")
         cursor.execute("DELETE FROM comments")
         cursor.execute("DELETE FROM video_comment_sentiment")
+        cursor.execute("DELETE FROM topics")
+        cursor.execute("DELETE FROM narrative_topics")
         conn.commit()
         conn.close()
         logging.info("Data reset complete.")
