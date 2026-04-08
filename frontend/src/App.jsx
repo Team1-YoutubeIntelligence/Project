@@ -25,6 +25,7 @@ import {
   Bar,
   Legend,
 } from "recharts";
+import AIPromptPage from "./AIPromptPage";
 
 /* ================================================================
    NAV SECTIONS
@@ -35,6 +36,7 @@ const NAV_ITEMS = [
   { id: "sentiment", label: "Sentiment", icon: "🎯" },
   { id: "narratives", label: "Narratives", icon: "🧭" },
   { id: "trends", label: "Trends", icon: "📈" },
+  { id: "ai-prompt",  label: "AI Insights", icon: "◆"  },
   { id: "settings", label: "Settings", icon: "⚙" },
 ];
 
@@ -121,6 +123,8 @@ export default function App() {
         return <NarrativesPage />;
       case "trends":
         return <PlaceholderPage title="Trend Detection" icon="📈" desc="This section will show temporal discussion patterns, claim frequency over time, and peak detection across analyzed channels." />;
+      case "ai-prompt":                     // ← NEW
+        return <AIPromptPage />;
       case "settings":
         return <PlaceholderPage title="Settings" icon="⚙" desc="Configuration options for API keys, analysis parameters, risk thresholds, and notification preferences." />;
       default:
@@ -1386,7 +1390,7 @@ function HeroSection() {
   return (
       <div className="hero-info">
         <p className="powered-text">Powered by advanced AI to detect claims, narratives, and brand risk factors</p>
-        <div className="logo-placeholder" />
+        <div className="hero-diamond">◆</div>
         <h2 className="hero-title">Analyze YouTube Channel Risk</h2>
         <p className="hero-subtext">Enter a YouTube channel name to assess brand safety risks, analyze claims, narratives, and trending topics.</p>
         <div className="features-grid">

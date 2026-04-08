@@ -2269,3 +2269,15 @@ input  { font-family: var(--font); color: var(--text); }
   color: var(--accent-dk);
   text-decoration: underline;
 }
+
+.hero-diamond {
+  font-size: 3rem;
+  color: var(--accent);
+  margin: 16px 0;
+  animation: pulse 3s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.92); }
+}
