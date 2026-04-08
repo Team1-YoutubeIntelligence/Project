@@ -5,11 +5,9 @@ Processes comments in the `pending` sentiment state, sends batches to the LLM
 for sentiment classification, and stores results. Computes aggregate sentiment
 per video from individual comment scores.
 
-Designed to be queried by the SentimentAnalysis pipeline for:
-  - Emotional language detection
-  - Audience tone / polarity
-  - Brand-safety concern flags
-  - Aggregate sentiment per video
+Integrates with GroqInterface's automatic key rotation — when one key hits a
+429, it transparently rotates to the next. When all keys are exhausted, the
+service stops gracefully and resumes on the next run.
 """
 
 import sqlite3
@@ -17,17 +15,17 @@ import os
 import json
 import time
 import logging
-from concurrent.futures import ThreadPoolExecutor
 from app.api.GroqInterface import GroqInterface
 
 logger = logging.getLogger(__name__)
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
-# Process comments in batches to reduce LLM calls
+# Processing configuration
 COMMENT_BATCH_SIZE = 20
-MAX_WORKERS = 3
-REQUEST_DELAY = 3  # seconds between LLM calls for rate limiting
+REQUEST_DELAY = 2       # seconds between successful LLM calls
+RATE_LIMIT_PAUSE = 30   # seconds to wait when all keys exhausted before retrying
+MAX_ALL_KEYS_EXHAUSTED_RETRIES = 3  # stop after this many "all keys exhausted" events
 
 SENTIMENT_PROMPT = """You are a sentiment and brand-safety analyst. Analyze each comment and return a JSON array.
 
@@ -49,7 +47,7 @@ Comments to analyze:
 
 
 class CommentSentimentService:
-    """Runs sentiment analysis on stored comments."""
+    """Runs sentiment analysis on stored comments with automatic key rotation."""
 
     def __init__(self):
         self.groq = GroqInterface()
@@ -82,11 +80,11 @@ class CommentSentimentService:
 
         return results
 
-    def _process_batch(self, comments: list[tuple]) -> int:
+    def _process_batch(self, comments: list[tuple]) -> tuple[int, bool]:
         """
         Process a batch of comments: analyze via LLM, store results.
         comments is a list of (id, comment_id, video_id, comment_text) tuples.
-        Returns number of successfully updated comments.
+        Returns (number_updated, all_keys_exhausted).
         """
         comment_dicts = [
             {"id": c[0], "comment_id": c[1], "video_id": c[2], "comment_text": c[3]}
@@ -95,9 +93,17 @@ class CommentSentimentService:
 
         try:
             results = self._analyze_batch(comment_dicts)
+        except RuntimeError as e:
+            error_str = str(e)
+            if "All" in error_str and "rate-limited" in error_str:
+                return 0, True  # all keys exhausted
+            if "429" in error_str or "rate_limit" in error_str:
+                return 0, True
+            logger.error(f"  Batch analysis failed: {e}")
+            return 0, False
         except Exception as e:
             logger.error(f"  Batch analysis failed: {e}")
-            return 0
+            return 0, False
 
         conn = sqlite3.connect(DB_PATH)
         updated = 0
@@ -110,22 +116,22 @@ class CommentSentimentService:
 
                 comment = comment_dicts[idx]
                 cursor.execute("""
-                               UPDATE comments SET
-                                                   sentiment_score = ?,
-                                                   sentiment_label = ?,
-                                                   toxicity_score = ?,
-                                                   brand_safety_flag = ?,
-                                                   emotional_intensity = ?,
-                                                   sentiment_status = 'completed'
-                               WHERE id = ?
-                               """, (
-                                   result.get("sentiment_score", 0.0),
-                                   result.get("sentiment_label", "neutral"),
-                                   result.get("toxicity_score", 0.0),
-                                   1 if result.get("brand_safety_flag") else 0,
-                                   result.get("emotional_intensity", 0.0),
-                                   comment["id"],
-                               ))
+                    UPDATE comments SET
+                        sentiment_score = ?,
+                        sentiment_label = ?,
+                        toxicity_score = ?,
+                        brand_safety_flag = ?,
+                        emotional_intensity = ?,
+                        sentiment_status = 'completed'
+                    WHERE id = ?
+                """, (
+                    result.get("sentiment_score", 0.0),
+                    result.get("sentiment_label", "neutral"),
+                    result.get("toxicity_score", 0.0),
+                    1 if result.get("brand_safety_flag") else 0,
+                    result.get("emotional_intensity", 0.0),
+                    comment["id"],
+                ))
                 updated += 1
 
             conn.commit()
@@ -135,22 +141,33 @@ class CommentSentimentService:
         finally:
             conn.close()
 
-        return updated
+        return updated, False
 
     # -------------------------------------------------------------------
     # Public methods
     # -------------------------------------------------------------------
 
-    def analyze_pending_comments(self) -> None:
-        """Process all comments with sentiment_status = 'pending'."""
+    def analyze_pending_comments(self, batch_limit: int = 0) -> None:
+        """
+        Process comments with sentiment_status = 'pending'.
+
+        - Only touches unscored comments (resumable — safe to run repeatedly)
+        - GroqInterface auto-rotates API keys on 429 errors
+        - When all keys are exhausted, pauses and retries up to 3 times
+        - Optional batch_limit: max comments to process this run (0 = all)
+        """
         conn = sqlite3.connect(DB_PATH)
-        pending = conn.execute("""
-                               SELECT id, comment_id, video_id, comment_text
-                               FROM comments
-                               WHERE sentiment_status = 'pending'
-                                 AND comment_text IS NOT NULL AND comment_text != ''
-                               ORDER BY id
-                               """).fetchall()
+        query = """
+            SELECT id, comment_id, video_id, comment_text
+            FROM comments
+            WHERE sentiment_status = 'pending'
+            AND comment_text IS NOT NULL AND comment_text != ''
+            ORDER BY id
+        """
+        if batch_limit > 0:
+            query += f" LIMIT {batch_limit}"
+
+        pending = conn.execute(query).fetchall()
         conn.close()
 
         if not pending:
@@ -158,20 +175,40 @@ class CommentSentimentService:
             return
 
         total = len(pending)
-        print(f"Analyzing sentiment for {total} comments...")
+        total_batches = (total + COMMENT_BATCH_SIZE - 1) // COMMENT_BATCH_SIZE
+        num_keys = len(self.groq.keys)
+        print(f"Analyzing sentiment for {total} comments in {total_batches} batches ({num_keys} API keys available)...")
+        if batch_limit > 0:
+            print(f"  (Limited to {batch_limit} comments this run)")
+
+        # Reset key rotation state for this run
+        self.groq.reset_exhausted_keys()
 
         processed = 0
+        all_keys_exhausted_count = 0
+
         for i in range(0, total, COMMENT_BATCH_SIZE):
             batch = pending[i:i + COMMENT_BATCH_SIZE]
             batch_num = (i // COMMENT_BATCH_SIZE) + 1
-            total_batches = (total + COMMENT_BATCH_SIZE - 1) // COMMENT_BATCH_SIZE
 
-            print(f"  Batch {batch_num}/{total_batches} ({len(batch)} comments)...")
-            updated = self._process_batch(batch)
+            print(f"  Batch {batch_num}/{total_batches} ({len(batch)} comments) [using {self.groq._active_key_label}]...")
+            updated, all_exhausted = self._process_batch(batch)
             processed += updated
 
-            # Rate limit between batches
-            if i + COMMENT_BATCH_SIZE < total:
+            if all_exhausted:
+                all_keys_exhausted_count += 1
+                if all_keys_exhausted_count >= MAX_ALL_KEYS_EXHAUSTED_RETRIES:
+                    print(f"\n  ⛔ All {num_keys} API keys exhausted {MAX_ALL_KEYS_EXHAUSTED_RETRIES} times.")
+                    print(f"  Stopping gracefully. {processed} comments scored so far.")
+                    print(f"  Remaining: {total - i - len(batch)} comments still pending.")
+                    print(f"  Run again later — it will resume from where it left off.")
+                    break
+
+                print(f"  ⚠ All keys exhausted (attempt {all_keys_exhausted_count}/{MAX_ALL_KEYS_EXHAUSTED_RETRIES}). Pausing {RATE_LIMIT_PAUSE}s then resetting keys...")
+                time.sleep(RATE_LIMIT_PAUSE)
+                self.groq.reset_exhausted_keys()
+            else:
+                all_keys_exhausted_count = 0  # reset on success
                 time.sleep(REQUEST_DELAY)
 
         print(f"Sentiment analysis complete: {processed}/{total} comments analyzed.")
@@ -179,46 +216,44 @@ class CommentSentimentService:
     def compute_video_sentiment_aggregates(self) -> None:
         """
         Compute aggregate sentiment metrics per video from individual comment scores.
-        Stores results as a JSON blob in a video_comment_sentiment table.
+        Stores results in the video_comment_sentiment table.
         """
         conn = sqlite3.connect(DB_PATH)
         try:
-            # Ensure the aggregates table exists
             conn.execute("""
-                         CREATE TABLE IF NOT EXISTS video_comment_sentiment (
-                                                                                video_id TEXT PRIMARY KEY,
-                                                                                total_comments INTEGER DEFAULT 0,
-                                                                                analyzed_comments INTEGER DEFAULT 0,
-                                                                                avg_sentiment REAL DEFAULT 0.0,
-                                                                                avg_toxicity REAL DEFAULT 0.0,
-                                                                                avg_emotional_intensity REAL DEFAULT 0.0,
-                                                                                positive_pct REAL DEFAULT 0.0,
-                                                                                negative_pct REAL DEFAULT 0.0,
-                                                                                neutral_pct REAL DEFAULT 0.0,
-                                                                                mixed_pct REAL DEFAULT 0.0,
-                                                                                brand_safety_flags INTEGER DEFAULT 0,
-                                                                                computed_at TEXT,
-                                                                                FOREIGN KEY (video_id) REFERENCES videos(video_id)
-                             )
-                         """)
+                CREATE TABLE IF NOT EXISTS video_comment_sentiment (
+                    video_id TEXT PRIMARY KEY,
+                    total_comments INTEGER DEFAULT 0,
+                    analyzed_comments INTEGER DEFAULT 0,
+                    avg_sentiment REAL DEFAULT 0.0,
+                    avg_toxicity REAL DEFAULT 0.0,
+                    avg_emotional_intensity REAL DEFAULT 0.0,
+                    positive_pct REAL DEFAULT 0.0,
+                    negative_pct REAL DEFAULT 0.0,
+                    neutral_pct REAL DEFAULT 0.0,
+                    mixed_pct REAL DEFAULT 0.0,
+                    brand_safety_flags INTEGER DEFAULT 0,
+                    computed_at TEXT,
+                    FOREIGN KEY (video_id) REFERENCES videos(video_id)
+                )
+            """)
 
-            # Get all videos with analyzed comments
             rows = conn.execute("""
-                                SELECT
-                                    c.video_id,
-                                    COUNT(*) as total,
-                                    COUNT(CASE WHEN c.sentiment_status = 'completed' THEN 1 END) as analyzed,
-                                    AVG(CASE WHEN c.sentiment_status = 'completed' THEN c.sentiment_score END) as avg_sent,
-                                    AVG(CASE WHEN c.sentiment_status = 'completed' THEN c.toxicity_score END) as avg_tox,
-                                    AVG(CASE WHEN c.sentiment_status = 'completed' THEN c.emotional_intensity END) as avg_emo,
-                                    SUM(CASE WHEN c.sentiment_label = 'positive' THEN 1 ELSE 0 END) as pos_count,
-                                    SUM(CASE WHEN c.sentiment_label = 'negative' THEN 1 ELSE 0 END) as neg_count,
-                                    SUM(CASE WHEN c.sentiment_label = 'neutral' THEN 1 ELSE 0 END) as neu_count,
-                                    SUM(CASE WHEN c.sentiment_label = 'mixed' THEN 1 ELSE 0 END) as mix_count,
-                                    SUM(CASE WHEN c.brand_safety_flag = 1 THEN 1 ELSE 0 END) as flags
-                                FROM comments c
-                                GROUP BY c.video_id
-                                """).fetchall()
+                SELECT
+                    c.video_id,
+                    COUNT(*) as total,
+                    COUNT(CASE WHEN c.sentiment_status = 'completed' THEN 1 END) as analyzed,
+                    AVG(CASE WHEN c.sentiment_status = 'completed' THEN c.sentiment_score END) as avg_sent,
+                    AVG(CASE WHEN c.sentiment_status = 'completed' THEN c.toxicity_score END) as avg_tox,
+                    AVG(CASE WHEN c.sentiment_status = 'completed' THEN c.emotional_intensity END) as avg_emo,
+                    SUM(CASE WHEN c.sentiment_label = 'positive' THEN 1 ELSE 0 END) as pos_count,
+                    SUM(CASE WHEN c.sentiment_label = 'negative' THEN 1 ELSE 0 END) as neg_count,
+                    SUM(CASE WHEN c.sentiment_label = 'neutral' THEN 1 ELSE 0 END) as neu_count,
+                    SUM(CASE WHEN c.sentiment_label = 'mixed' THEN 1 ELSE 0 END) as mix_count,
+                    SUM(CASE WHEN c.brand_safety_flag = 1 THEN 1 ELSE 0 END) as flags
+                FROM comments c
+                GROUP BY c.video_id
+            """).fetchall()
 
             from datetime import datetime, timezone
             now = datetime.now(timezone.utc).isoformat()
@@ -292,9 +327,9 @@ class CommentSentimentService:
 # Module-level convenience functions
 # ---------------------------------------------------------------------------
 
-def analyze_pending_comments() -> None:
+def analyze_pending_comments(batch_limit: int = 0) -> None:
     service = CommentSentimentService()
-    service.analyze_pending_comments()
+    service.analyze_pending_comments(batch_limit)
 
 
 def compute_video_sentiment_aggregates() -> None:

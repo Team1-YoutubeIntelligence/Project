@@ -95,6 +95,7 @@ class ClaimService:
 
         full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
         token_count = count_tokens(full_prompt)
+        print (f"Prompt token count: {token_count} tokens (transcript: {count_tokens(transcript_text)} tokens)")
         logger.info(f"Prompt token count: {token_count} tokens (transcript: {count_tokens(transcript_text)} tokens)")
         # Groq TPM limit (8000) includes input + max_completion_tokens (2048)
         # Using cl100k_base tokenizer which may undercount, so be conservative
@@ -193,13 +194,14 @@ class ClaimService:
             logger.warning(f"Transaction rolled back for transcript {transcript_id}.")
             return False
 
-    def extract_claims_from_transcripts_with_no_claims(self, tpm_limit: int = 6000) -> None:
+    def extract_claims_from_transcripts_with_no_claims(self, tpm_limit: int = 8000) -> None:
         """
         For each unprocessed transcript, extract claims and mark it done.
         Uses single-threaded processing with TPM rate limiting.
+        Optimizes throughput by picking transcripts that fit in the current token window.
         
         Args:
-            tpm_limit: Maximum tokens per minute (default 6000, conservative for Groq's 8000 limit)
+            tpm_limit: Maximum tokens per minute (default 8000, conservative for Groq's 8000 limit)
         """
         logger.info("Starting claim extraction process for unprocessed transcripts.")
         try:
@@ -222,7 +224,8 @@ class ClaimService:
 
         # TPM tracking: list of (timestamp, token_count) tuples
         token_usage_log: list[tuple[float, int]] = []
-        max_completion_tokens = self.groq.max_completion_tokens  # 2048
+        # Claim extraction output is small JSON (~500 tokens), use 1024 as buffer
+        max_completion_tokens = 1024
         
         def get_tokens_used_last_minute() -> int:
             """Sum tokens used in the last 60 seconds, pruning old entries."""
@@ -233,7 +236,9 @@ class ClaimService:
             token_usage_log = [(ts, tokens) for ts, tokens in token_usage_log if ts > cutoff]
             return sum(tokens for _, tokens in token_usage_log)
 
-        processed = 0
+        # Pre-calculate token counts for all transcripts
+        # Each entry: (transcript_id, video_id, transcript_text, estimated_total)
+        transcript_queue: list[tuple[int, str, str, int]] = []
         skipped = 0
         
         for transcript_id, video_id, transcript_text in transcripts:
@@ -241,26 +246,48 @@ class ClaimService:
             input_tokens = count_tokens(full_prompt)
             estimated_total = input_tokens + max_completion_tokens
             
+            print(f"Transcript {transcript_id}: input={input_tokens}, estimated_total={estimated_total}, limit={tpm_limit}")
+            
             # Skip transcripts that can never fit in TPM limit (even with 0 tokens used)
             if estimated_total > tpm_limit:
                 logger.warning(f"Transcript {transcript_id} too large ({estimated_total} estimated tokens > {tpm_limit} TPM limit). Skipping.")
                 skipped += 1
                 continue
             
-            # Wait if we'd exceed TPM limit
-            while True:
-                tokens_used = get_tokens_used_last_minute()
-                if tokens_used + estimated_total <= tpm_limit:
+            transcript_queue.append((transcript_id, video_id, transcript_text, estimated_total))
+        
+        # Sort by estimated_total ascending (smallest first for better packing)
+        transcript_queue.sort(key=lambda x: x[3])
+        logger.info(f"Queued {len(transcript_queue)} transcripts for processing (skipped {skipped} too large).")
+
+        processed = 0
+        
+        while transcript_queue:
+            tokens_used = get_tokens_used_last_minute()
+            available_tokens = tpm_limit - tokens_used
+            
+            # Find a transcript that fits in the current window
+            selected_idx = None
+            for i, (transcript_id, video_id, transcript_text, estimated_total) in enumerate(transcript_queue):
+                if estimated_total <= available_tokens:
+                    selected_idx = i
                     break
-                
-                wait_time = 5  # Check every 5 seconds
-                logger.info(f"TPM limit approaching ({tokens_used}/{tpm_limit} used). "
-                           f"Waiting {wait_time}s before processing transcript {transcript_id}...")
+            
+            if selected_idx is None:
+                # No transcript fits, wait for token window to clear
+                wait_time = 5
+                logger.info(f"No transcript fits in current window ({tokens_used}/{tpm_limit} used, "
+                           f"smallest needs {transcript_queue[0][3]}). Waiting {wait_time}s...")
                 time.sleep(wait_time)
+                continue
+            
+            # Pop the selected transcript from queue
+            transcript_id, video_id, transcript_text, estimated_total = transcript_queue.pop(selected_idx)
             
             # Process the transcript
             logger.info(f"Processing transcript {transcript_id} (video: {video_id}). "
-                       f"Estimated tokens: {estimated_total}, TPM used: {get_tokens_used_last_minute()}/{tpm_limit}")
+                       f"Estimated tokens: {estimated_total}, TPM used: {tokens_used}/{tpm_limit}, "
+                       f"Remaining in queue: {len(transcript_queue)}")
             
             success = self._process_transcript(conn, transcript_id, video_id, transcript_text)
             
@@ -277,7 +304,7 @@ class ClaimService:
         logger.info(f"Claim extraction finished. Processed: {processed}, Skipped: {skipped}, Total: {len(transcripts)}")
 
 
-def extract_claims_from_transcripts_with_no_claims(tpm_limit: int = 6000) -> None:
+def extract_claims_from_transcripts_with_no_claims(tpm_limit: int = 8000) -> None:
     """Extract claims from unprocessed transcripts with TPM rate limiting."""
     service = ClaimService()
     service.extract_claims_from_transcripts_with_no_claims(tpm_limit)

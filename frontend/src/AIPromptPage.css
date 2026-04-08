@@ -1,0 +1,484 @@
+/* ================================================================
+   AI PROMPT PAGE — matches existing YIP design system
+   Variables: --bg, --surface, --border, --text, --text-2,
+              --text-3, --text-4, --accent, --accent-dk, --accent-bg,
+              --green, --green-bg, --yellow, --yellow-bg,
+              --red, --red-bg, --purple, --purple-bg,
+              --r-sm, --r-md, --r-lg, --r-xl
+   ================================================================ */
+
+/* ── Shell layout ── */
+.aip-shell {
+  display: flex;
+  gap: 0;
+  min-height: 500px;
+}
+
+/* ── Main area ── */
+.aip-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Response area ── */
+.aip-response-area {
+  flex: 1;
+  padding: 24px 28px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Hero ── */
+.aip-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 24px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.aip-hero-glyph {
+  font-size: 2.5rem;
+  color: var(--accent);
+  margin-bottom: 16px;
+  animation: aip-pulse 3s ease-in-out infinite;
+}
+
+@keyframes aip-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.92); }
+}
+
+.aip-hero-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.aip-hero-desc {
+  color: var(--text-3);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  max-width: 480px;
+  margin-bottom: 32px;
+}
+
+.aip-examples-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-4);
+  margin-bottom: 12px;
+}
+
+.aip-examples-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.aip-example-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: var(--text-2);
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.4;
+  transition: border-color 0.15s, color 0.15s, background 0.15s, transform 0.1s;
+}
+.aip-example-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-bg);
+  transform: translateY(-1px);
+}
+
+/* ── Loading indicator ── */
+.aip-loading {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 40px;
+}
+
+.aip-loading-orb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aip-orb-ring {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0.3;
+  animation: aip-ring-spin 2s linear infinite;
+}
+.aip-orb-ring--2 {
+  inset: 8px;
+  animation-duration: 1.4s;
+  animation-direction: reverse;
+  opacity: 0.5;
+}
+
+@keyframes aip-ring-spin {
+  to { transform: rotate(360deg); }
+}
+
+.aip-orb-core {
+  font-size: 1.1rem;
+  color: var(--accent);
+  animation: aip-pulse 1.5s ease-in-out infinite;
+}
+
+.aip-loading-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.aip-loading-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  transition: color 0.3s;
+}
+.aip-loading-step--pending { color: var(--text-4); }
+.aip-loading-step--active  { color: var(--accent); font-weight: 500; }
+.aip-loading-step--done    { color: var(--green); }
+
+.aip-step-icon {
+  font-size: 0.82rem;
+  width: 18px;
+  text-align: center;
+}
+.aip-loading-step--active .aip-step-icon {
+  animation: aip-spin 1s linear infinite;
+  display: inline-block;
+}
+
+@keyframes aip-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Response card ── */
+.aip-response-card {
+  overflow: hidden;
+}
+
+.aip-response-query {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 18px;
+}
+
+.aip-response-query-icon {
+  color: var(--accent);
+  font-size: 0.9rem;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.aip-response-query-text {
+  font-size: 0.92rem;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* ── Streaming text ── */
+.aip-stream-text {
+  padding: 20px 22px;
+  font-size: 0.9rem;
+  color: var(--text-2);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.aip-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: var(--accent);
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  animation: aip-blink 0.8s steps(1) infinite;
+}
+
+@keyframes aip-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* ── Structured response ── */
+.aip-structured {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.aip-section {
+  padding: 18px 22px;
+}
+.aip-section:last-of-type { border-bottom: none; }
+
+.aip-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.aip-section-icon {
+  font-size: 0.85rem;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.aip-section--recommendation .aip-section-icon { color: var(--accent); }
+.aip-section--strengths .aip-section-icon      { color: var(--green); }
+.aip-section--risks .aip-section-icon          { color: var(--yellow); }
+
+.aip-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.aip-section--recommendation .aip-section-title { color: var(--accent); }
+.aip-section--strengths .aip-section-title      { color: var(--green); }
+.aip-section--risks .aip-section-title          { color: var(--yellow); }
+
+.aip-section-body {
+  font-size: 0.92rem;
+  color: var(--text);
+  line-height: 1.7;
+}
+
+.aip-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aip-list-item {
+  font-size: 0.88rem;
+  color: var(--text-2);
+  line-height: 1.6;
+  padding-left: 14px;
+  position: relative;
+}
+.aip-list-item::before {
+  content: "–";
+  position: absolute;
+  left: 0;
+  color: var(--text-4);
+}
+.aip-section--strengths .aip-list-item::before { color: var(--green); content: "✓"; }
+.aip-section--risks .aip-list-item::before     { color: var(--yellow); content: "⚠"; }
+
+/* ── Citations ── */
+.aip-citations-block {
+  padding: 14px 22px;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aip-citations-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-4);
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.aip-citations-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aip-citation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 99px;
+  text-decoration: none;
+  transition: opacity 0.15s, transform 0.1s;
+  border: 1px solid;
+}
+.aip-citation-badge:hover { opacity: 0.8; transform: translateY(-1px); }
+.aip-citation-badge.narrative {
+  background: var(--purple-bg);
+  color: var(--purple);
+  border-color: var(--purple);
+}
+.aip-citation-badge.video {
+  background: var(--blue-bg);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.aip-citation-icon { font-size: 0.7rem; }
+
+/* ── Error ── */
+.aip-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--red-bg);
+  border: 1px solid var(--red);
+  border-radius: var(--r-md);
+  padding: 16px 18px;
+  color: var(--red);
+  font-size: 0.88rem;
+}
+
+.aip-error-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+
+.aip-error strong { display: block; margin-bottom: 3px; font-weight: 600; }
+.aip-error p { color: var(--text-2); margin: 0; }
+
+/* ── Input area ── */
+.aip-input-area {
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aip-input-context {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  color: var(--text-4);
+}
+
+.aip-context-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: aip-pulse 1.5s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.aip-input-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.aip-textarea {
+  flex: 1;
+  resize: none;
+  font-family: var(--font);
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  line-height: 1.55;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  min-height: 56px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.aip-textarea::placeholder { color: var(--text-4); }
+.aip-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+.aip-textarea:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.aip-send-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1.1rem;
+  transition: background 0.15s, transform 0.1s, opacity 0.15s;
+}
+.aip-send-btn:hover:not(:disabled) {
+  background: var(--accent-dk);
+  transform: translateY(-1px);
+}
+.aip-send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.aip-send-arrow { line-height: 1; }
+
+.aip-send-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255,255,255,0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: aip-ring-spin 0.7s linear infinite;
+  display: block;
+}
+
+.aip-input-hint {
+  font-size: 0.72rem;
+  color: var(--text-4);
+  text-align: center;
+}
+
+.aip-section {
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 0;
+}
+.aip-section:first-child { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.aip-section:last-of-type { border-bottom: none; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+  .aip-shell { flex-direction: column; height: auto; }
+  .aip-history { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: 140px; }
+  .aip-history-list { flex-direction: row; overflow-x: auto; display: flex; padding: 4px 6px; }
+  .aip-history-item { flex-direction: row; white-space: nowrap; min-width: 160px; }
+  .aip-examples-grid { grid-template-columns: 1fr; }
+  .aip-response-area { padding: 16px; }
+}

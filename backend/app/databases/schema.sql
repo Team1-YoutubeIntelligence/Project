@@ -93,6 +93,19 @@ CREATE TABLE IF NOT EXISTS video_comment_sentiment (
                                                        FOREIGN KEY (video_id) REFERENCES videos(video_id)
     );
 
+CREATE TABLE IF NOT EXISTS topics (
+										id INTEGER PRIMARY KEY AUTOINCREMENT,
+										name TEXT UNIQUE NOT NULL COLLATE NOCASE
+);
+
+CREATE TABLE IF NOT EXISTS narrative_topics (
+												narrative_id INTEGER NOT NULL,
+												topic_id INTEGER NOT NULL,
+												PRIMARY KEY (narrative_id, topic_id),
+												FOREIGN KEY (narrative_id) REFERENCES narratives(id) ON DELETE CASCADE,
+												FOREIGN KEY (topic_id) REFERENCES topics(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS users (
                                       id INTEGER PRIMARY KEY AUTOINCREMENT,
                                       username TEXT UNIQUE NOT NULL,
