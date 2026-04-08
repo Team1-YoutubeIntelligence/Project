@@ -65,6 +65,21 @@ export async function fetchNarratives() {
   return handleResponse(response);
 }
 
+/** GET /api/channels/:channelId/summary */
+export async function fetchCreatorSummary(channelId) {
+  const response = await fetch(`${API_BASE}/channels/${encodeURIComponent(channelId)}/summary`);
+  return handleResponse(response);
+}
+
+/** POST /api/channels/:channelId/summary/refresh */
+export async function refreshCreatorSummary(channelId) {
+  const response = await fetch(`${API_BASE}/channels/${encodeURIComponent(channelId)}/summary/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  return handleResponse(response);
+}
+
 /** GET /api/health */
 export async function checkHealth() {
   const response = await fetch(`${API_BASE}/health`);
@@ -126,12 +141,12 @@ export async function register(username, password) {
   });
 
   const data = await handleResponse(response);
-  
+
   // Auto-store token on successful registration
   if (data.token) {
     setAuthToken(data.token);
   }
-  
+
   return data;
 }
 
@@ -147,12 +162,12 @@ export async function login(username, password) {
   });
 
   const data = await handleResponse(response);
-  
+
   // Auto-store token on successful login
   if (data.token) {
     setAuthToken(data.token);
   }
-  
+
   return data;
 }
 
@@ -163,7 +178,7 @@ export async function logout() {
   try {
     await fetch(`${API_BASE}/auth/logout`, {
       method: "POST",
-      headers: { 
+      headers: {
         "Content-Type": "application/json",
         ...getAuthHeaders(),
       },
