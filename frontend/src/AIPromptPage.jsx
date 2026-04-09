@@ -21,34 +21,46 @@ const EXAMPLE_PROMPTS = [
 /* ================================================================
    HELPERS
    ================================================================ */
-function CitationBadge({ citation }) {
+/* Simple inline markdown → JSX (handles **bold** and *italic* only) */
+function renderMarkdown(text) {
+  if (!text) return null;
+  const parts = text.split(/(\*\*.*?\*\*|\*.*?\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**"))
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*"))
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    return part;
+  });
+}
+
+function CitationBadge({ citation, onGoToNarratives, onGoToChannel }) {
   const isNarrative = citation.type === "narrative";
-  const label = isNarrative
+  const label = citation.text || (isNarrative
     ? `Narrative #${citation.id}`
-    : `Video #${citation.id}`;
-  const href = isNarrative
-    ? `/api/narratives`
-    : `/api/video/${citation.id}`;
+    : `Video #${citation.id}`);
+
+  const handleClick = () => {
+    if (isNarrative && onGoToNarratives) onGoToNarratives(label);
+    else if (!isNarrative && onGoToChannel) onGoToChannel(label);
+  };
 
   return (
-    <a
+    <button
       className={`aip-citation-badge ${isNarrative ? "narrative" : "video"}`}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
+      onClick={handleClick}
       title={citation.text || label}
     >
       <span className="aip-citation-icon">{isNarrative ? "🧭" : "▶"}</span>
       {label}
-    </a>
+    </button>
   );
 }
 
 /* ================================================================
    STRUCTURED RESPONSE DISPLAY
    ================================================================ */
-function StructuredResponse({ data, streamText, isStreaming }) {
-  // If we have parsed structured data, show it nicely
+function StructuredResponse({ data, streamText, isStreaming, onGoToNarratives, onGoToChannel }) {
   if (data && !isStreaming) {
     return (
       <div className="aip-structured">
@@ -58,7 +70,7 @@ function StructuredResponse({ data, streamText, isStreaming }) {
               <span className="aip-section-icon">◆</span>
               <h3 className="aip-section-title">Recommendation</h3>
             </div>
-            <p className="aip-section-body">{data.recommendation}</p>
+            <p className="aip-section-body">{renderMarkdown(data.recommendation)}</p>
           </div>
         )}
 
@@ -95,7 +107,7 @@ function StructuredResponse({ data, streamText, isStreaming }) {
             <span className="aip-citations-label">Sources</span>
             <div className="aip-citations-row">
               {data.citations.map((c, i) => (
-                <CitationBadge key={i} citation={c} />
+                <CitationBadge key={i} citation={c} onGoToNarratives={onGoToNarratives} onGoToChannel={onGoToChannel} />
               ))}
             </div>
           </div>
@@ -172,7 +184,7 @@ function Hero({ onExample }) {
 /* ================================================================
    MAIN PAGE
    ================================================================ */
-export default function AIPromptPage() {
+export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
   const [prompt, setPrompt]           = useState("");
   const [activeQuery, setActiveQuery] = useState("");
   const [streamText, setStreamText]   = useState("");
@@ -287,6 +299,8 @@ export default function AIPromptPage() {
                 data={parsedData}
                 streamText={streamText}
                 isStreaming={isStreaming}
+                onGoToNarratives={onGoToNarratives}
+                onGoToChannel={onGoToChannel}
               />
             </div>
           )}
