@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { streamAIPrompt } from "./services/api";
 import "./AIPromptPage.css";
 
@@ -18,20 +20,46 @@ const EXAMPLE_PROMPTS = [
   "Which creators in the database discuss climate change most positively?",
 ];
 
+const STORAGE_KEY = "yip-ai-chat-history";
+const MAX_HISTORY_ITEMS = 50;
+
+/* ================================================================
+   LOCAL STORAGE HELPERS
+   ================================================================ */
+function loadChatHistory() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveChatHistory(history) {
+  try {
+    // Keep only the most recent items
+    const trimmed = history.slice(0, MAX_HISTORY_ITEMS);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // localStorage might be full or disabled
+  }
+}
+
+function generateChatId() {
+  return `chat-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+}
+
 /* ================================================================
    HELPERS
    ================================================================ */
-/* Simple inline markdown → JSX (handles **bold** and *italic* only) */
-function renderMarkdown(text) {
-  if (!text) return null;
-  const parts = text.split(/(\*\*.*?\*\*|\*.*?\*)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith("**") && part.endsWith("**"))
-      return <strong key={i}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith("*") && part.endsWith("*"))
-      return <em key={i}>{part.slice(1, -1)}</em>;
-    return part;
-  });
+/* Markdown wrapper component for consistent styling */
+function MarkdownContent({ children }) {
+  if (!children) return null;
+  return (
+    <div className="aip-markdown">
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+    </div>
+  );
 }
 
 function CitationBadge({ citation, onGoToNarratives, onGoToChannel }) {
@@ -70,7 +98,7 @@ function StructuredResponse({ data, streamText, isStreaming, onGoToNarratives, o
               <span className="aip-section-icon">◆</span>
               <h3 className="aip-section-title">Recommendation</h3>
             </div>
-            <p className="aip-section-body">{renderMarkdown(data.recommendation)}</p>
+            <div className="aip-section-body"><MarkdownContent>{data.recommendation}</MarkdownContent></div>
           </div>
         )}
 
@@ -119,7 +147,7 @@ function StructuredResponse({ data, streamText, isStreaming, onGoToNarratives, o
   // Streaming / raw text fallback — typewriter is handled by CSS animation on the cursor
   return (
     <div className="aip-stream-text">
-      <p>{streamText}</p>
+      <MarkdownContent>{streamText}</MarkdownContent>
       {isStreaming && <span className="aip-cursor" aria-hidden="true" />}
     </div>
   );
@@ -182,6 +210,70 @@ function Hero({ onExample }) {
 }
 
 /* ================================================================
+   HISTORY SIDEBAR
+   ================================================================ */
+function HistorySidebar({ history, activeId, onSelect, onNewChat, onDelete }) {
+  const formatDate = (timestamp) => {
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "Yesterday";
+    if (diffDays < 7) return `${diffDays} days ago`;
+    return date.toLocaleDateString();
+  };
+
+  const truncateQuery = (query, maxLen = 40) => {
+    if (query.length <= maxLen) return query;
+    return query.substring(0, maxLen).trim() + "…";
+  };
+
+  return (
+    <div className="aip-history">
+      <div className="aip-history-header">
+        <h3 className="aip-history-title">Chat History</h3>
+        <button className="aip-new-chat-btn" onClick={onNewChat} title="New chat">
+          <span>+</span>
+        </button>
+      </div>
+      
+      {history.length === 0 ? (
+        <div className="aip-history-empty">
+          <span className="aip-history-empty-icon">◇</span>
+          <p>No chats yet</p>
+        </div>
+      ) : (
+        <div className="aip-history-list">
+          {history.map((chat) => (
+            <div
+              key={chat.id}
+              className={`aip-history-item ${activeId === chat.id ? "active" : ""}`}
+              onClick={() => onSelect(chat)}
+            >
+              <div className="aip-history-item-content">
+                <span className="aip-history-item-query">{truncateQuery(chat.query)}</span>
+                <span className="aip-history-item-date">{formatDate(chat.timestamp)}</span>
+              </div>
+              <button
+                className="aip-history-delete-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(chat.id);
+                }}
+                title="Delete chat"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ================================================================
    MAIN PAGE
    ================================================================ */
 export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
@@ -193,6 +285,10 @@ export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError]             = useState(null);
 
+  // Chat history state
+  const [chatHistory, setChatHistory] = useState(() => loadChatHistory());
+  const [activeChatId, setActiveChatId] = useState(null);
+
   const abortRef   = useRef(null);
   const bottomRef  = useRef(null);
   const textareaRef = useRef(null);
@@ -201,6 +297,23 @@ export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
   useEffect(() => {
     if (streamText) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [streamText]);
+
+  // Save a completed chat to history
+  const saveChat = useCallback((query, responseText, responseData) => {
+    const newChat = {
+      id: generateChatId(),
+      query,
+      responseText,
+      responseData,
+      timestamp: Date.now(),
+    };
+    setChatHistory((prev) => {
+      const updated = [newChat, ...prev];
+      saveChatHistory(updated);
+      return updated;
+    });
+    setActiveChatId(newChat.id);
+  }, []);
 
   const runQuery = useCallback(async (queryText) => {
     const q = queryText.trim();
@@ -217,6 +330,7 @@ export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
     setError(null);
     setIsStreaming(true);
     setLoadPhase("parsing");
+    setActiveChatId(null); // Clear active history selection when starting new query
 
     try {
       let accumulated = "";
@@ -236,13 +350,16 @@ export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
         },
 
         onDone(finalData) {
+          let finalParsed = null;
           // Backend sent a structured JSON payload — use it
           if (finalData) {
+            finalParsed = finalData;
             setParsedData(finalData);
           } else {
             // Try parsing the accumulated text as JSON
             try {
               const parsed = JSON.parse(accumulated);
+              finalParsed = parsed;
               setParsedData(parsed);
             } catch {
               // Plain text response — keep as-is
@@ -250,6 +367,9 @@ export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
           }
           setIsStreaming(false);
           setLoadPhase(null);
+          
+          // Save to history
+          saveChat(q, accumulated, finalParsed);
         },
       });
     } catch (err) {
@@ -258,7 +378,7 @@ export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
       setIsStreaming(false);
       setLoadPhase(null);
     }
-  }, []);
+  }, [saveChat]);
 
   const handleSubmit = () => {
     if (!prompt.trim() || loadPhase || isStreaming) return;
@@ -278,10 +398,53 @@ export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
     textareaRef.current?.focus();
   };
 
+  // History handlers
+  const handleSelectChat = (chat) => {
+    setActiveChatId(chat.id);
+    setActiveQuery(chat.query);
+    setStreamText(chat.responseText || "");
+    setParsedData(chat.responseData || null);
+    setError(null);
+    setLoadPhase(null);
+    setIsStreaming(false);
+  };
+
+  const handleNewChat = () => {
+    setActiveChatId(null);
+    setActiveQuery("");
+    setStreamText("");
+    setParsedData(null);
+    setError(null);
+    setLoadPhase(null);
+    setPrompt("");
+    textareaRef.current?.focus();
+  };
+
+  const handleDeleteChat = (chatId) => {
+    setChatHistory((prev) => {
+      const updated = prev.filter((c) => c.id !== chatId);
+      saveChatHistory(updated);
+      return updated;
+    });
+    // If we deleted the active chat, reset the view
+    if (activeChatId === chatId) {
+      handleNewChat();
+    }
+  };
+
   const isIdle = !loadPhase && !isStreaming && !parsedData && !streamText && !error;
 
   return (
     <div className="aip-shell">
+      {/* ── History sidebar ── */}
+      <HistorySidebar
+        history={chatHistory}
+        activeId={activeChatId}
+        onSelect={handleSelectChat}
+        onNewChat={handleNewChat}
+        onDelete={handleDeleteChat}
+      />
+
       <div className="aip-main">
         {/* ── Response area ── */}
         <div className="aip-response-area">
