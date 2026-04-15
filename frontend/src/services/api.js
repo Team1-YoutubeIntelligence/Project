@@ -416,12 +416,7 @@ export async function streamAIPrompt(promptText, { signal, onPhase, onChunk, onD
   }
 
   await delay(300);
-<<<<<<< HEAD
-  onDone?.(mockData);
-}
-=======
   onDone?.(finalData);
 }
 
 export { ApiError };
->>>>>>> a282973e0f01b94ab8a670e1f04f4b36cb3a0085
