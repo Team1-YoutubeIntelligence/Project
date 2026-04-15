@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import "./App.css";
-import { queryChannel, narrativeSearch, ApiError } from "./services/api";
+import { queryChannel, narrativeSearch, fetchCreatorSummary, refreshCreatorSummary, ApiError } from "./services/api";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import {
@@ -182,7 +182,7 @@ export default function App() {
 function Header({ onSearch, loading, onToggleSidebar, user, authLoading, onLoginClick, onLogout, darkMode, onToggleDark }) {
   const [localInput, setLocalInput] = useState("");
   const [showUserMenu, setShowUserMenu] = useState(false);
-  
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (localInput.trim()) onSearch(localInput.trim());
@@ -216,8 +216,8 @@ function Header({ onSearch, loading, onToggleSidebar, user, authLoading, onLogin
               <div className="auth-loading-spinner" />
           ) : user ? (
               <div className="user-menu-container">
-                <button 
-                    className="profile-btn authenticated" 
+                <button
+                    className="profile-btn authenticated"
                     onClick={() => setShowUserMenu(!showUserMenu)}
                     title={user.username}
                 >
@@ -388,6 +388,9 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
                 </div>
               </div>
 
+              {/* AI Creator Summary */}
+              <CreatorSummaryCard channelId={channel.channel_id} />
+
               {/* Risk */}
               {riskScore !== null && (
                   <div className="risk-card">
@@ -467,6 +470,109 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
             </div>
         )}
       </div>
+  );
+}
+
+/* ================================================================
+   CREATOR AI SUMMARY CARD
+   ================================================================ */
+function CreatorSummaryCard({ channelId }) {
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [showSources, setShowSources] = useState(false);
+
+  useEffect(() => {
+    if (!channelId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    fetchCreatorSummary(channelId)
+      .then((data) => { if (!cancelled) setSummary(data); })
+      .catch((err) => { if (!cancelled) setError(err.message || "Failed to load summary"); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [channelId]);
+
+  const handleRefresh = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await refreshCreatorSummary(channelId);
+      setSummary(data);
+    } catch (err) {
+      setError(err.message || "Failed to refresh summary");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="creator-summary-card">
+      <div className="creator-summary-header">
+        <div className="creator-summary-title-row">
+          <span className="creator-summary-icon">◆</span>
+          <h3>AI Creator Insights</h3>
+        </div>
+        <button
+          className="creator-summary-refresh"
+          onClick={handleRefresh}
+          disabled={loading}
+          title="Regenerate summary"
+        >
+          {loading ? "⟳" : "↻"}
+        </button>
+      </div>
+
+      {loading && !summary && (
+        <div className="creator-summary-loading">
+          <div className="creator-summary-shimmer" />
+          <div className="creator-summary-shimmer short" />
+        </div>
+      )}
+
+      {error && !summary && (
+        <p className="creator-summary-error">{error}</p>
+      )}
+
+      {summary && (
+        <>
+          <p className="creator-summary-text">{summary.summary_text}</p>
+
+          {summary.themes && summary.themes.length > 0 && (
+            <div className="creator-summary-themes">
+              {summary.themes.map((theme, i) => (
+                <span key={i} className="creator-summary-theme-tag">{theme}</span>
+              ))}
+            </div>
+          )}
+
+          <div className="creator-summary-meta">
+            {summary.last_updated && (
+              <span className="creator-summary-timestamp">
+                Updated {new Date(summary.last_updated + "Z").toLocaleDateString()}
+              </span>
+            )}
+            {summary.narrative_ids && summary.narrative_ids.length > 0 && (
+              <button
+                className="creator-summary-sources-btn"
+                onClick={() => setShowSources((v) => !v)}
+              >
+                {showSources ? "Hide Sources" : `See Sources (${summary.narrative_ids.length})`}
+              </button>
+            )}
+          </div>
+
+          {showSources && summary.narrative_ids && (
+            <div className="creator-summary-source-list">
+              {summary.narrative_ids.map((id) => (
+                <span key={id} className="creator-summary-source-id">Narrative #{id}</span>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

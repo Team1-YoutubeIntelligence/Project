@@ -24,7 +24,9 @@ Route Structure:
                                 POST /api/auth/register
                                 GET  /api/auth/me 
     app/routes/prompt.py        POST /api/prompt                            
-                                
+    app/routes/creator_summary  GET  /api/channels/<id>/summary
+                                POST /api/channels/<id>/summary/refresh
+
 
 
 Shared Utilities:
@@ -70,6 +72,7 @@ def create_app() -> Flask:
     from app.routes.auth import auth_bp
     from app.routes.admin import admin_bp
     from app.routes.prompt import prompt_bp
+    from app.routes.creator_summary import creator_summary_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(channels_bp)
@@ -83,7 +86,7 @@ def create_app() -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(prompt_bp)
-
+    app.register_blueprint(creator_summary_bp)
 
     return app
 

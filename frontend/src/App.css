@@ -543,6 +543,155 @@ input  { font-family: var(--font); color: var(--text); }
 .stat-label { font-size: 12px; color: var(--text-3); }
 
 /* ==========================================================================
+   CREATOR AI SUMMARY CARD
+   ========================================================================== */
+
+.creator-summary-card {
+  background: var(--surface);
+  padding: 24px 28px;
+  border-radius: var(--r-xl);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+  margin-bottom: 30px;
+  border-left: 4px solid #7c3aed;
+}
+
+.creator-summary-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.creator-summary-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.creator-summary-icon {
+  color: #7c3aed;
+  font-size: 18px;
+}
+
+.creator-summary-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.creator-summary-refresh {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 4px 10px;
+  font-size: 16px;
+  cursor: pointer;
+  color: var(--text-2);
+  transition: background 0.15s;
+}
+.creator-summary-refresh:hover:not(:disabled) {
+  background: var(--bg);
+}
+.creator-summary-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.creator-summary-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.creator-summary-shimmer {
+  height: 16px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--bg) 25%, var(--border) 50%, var(--bg) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+.creator-summary-shimmer.short { width: 60%; }
+
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.creator-summary-text {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-1);
+  margin: 0 0 14px 0;
+}
+
+.creator-summary-themes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.creator-summary-theme-tag {
+  background: linear-gradient(135deg, rgba(79,70,229,0.10), rgba(124,58,237,0.10));
+  color: #7c3aed;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.creator-summary-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+
+.creator-summary-timestamp {
+  opacity: 0.7;
+}
+
+.creator-summary-sources-btn {
+  background: none;
+  border: none;
+  color: #4f46e5;
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.creator-summary-sources-btn:hover { color: #7c3aed; }
+
+.creator-summary-source-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.creator-summary-source-id {
+  background: var(--bg);
+  color: var(--text-2);
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.creator-summary-error {
+  color: #ef4444;
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+/* ==========================================================================
    RISK CARD
    ========================================================================== */
 

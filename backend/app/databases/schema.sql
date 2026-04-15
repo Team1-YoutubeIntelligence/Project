@@ -106,6 +106,16 @@ CREATE TABLE IF NOT EXISTS narrative_topics (
 												FOREIGN KEY (topic_id) REFERENCES topics(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS creator_summaries (
+    channel_id          TEXT PRIMARY KEY,
+    summary_text        TEXT NOT NULL,
+    themes              TEXT,
+    narrative_ids       TEXT,
+    narrative_count_at  INTEGER NOT NULL DEFAULT 0,
+    last_updated        TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (channel_id) REFERENCES channels(channel_id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS users (
                                       id INTEGER PRIMARY KEY AUTOINCREMENT,
                                       username TEXT UNIQUE NOT NULL,
