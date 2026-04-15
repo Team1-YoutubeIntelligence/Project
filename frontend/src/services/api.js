@@ -204,7 +204,104 @@ export async function getCurrentUser() {
   }
 }
 
-export { ApiError };
+// ---------------------------------------------------------------------------
+// Admin API (Protected Routes)
+// ---------------------------------------------------------------------------
+
+/**
+ * GET /api/admin/pipeline-status
+ * Returns pipeline processing status for all stages.
+ */
+export async function getAdminPipelineStatus() {
+  const response = await fetch(`${API_BASE}/admin/pipeline-status`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/pending-claims
+ * Returns transcripts that need claim extraction.
+ */
+export async function getAdminPendingClaims(limit = 50) {
+  const response = await fetch(`${API_BASE}/admin/pending-claims?limit=${limit}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/pending-narratives
+ * Returns transcripts that need narrative extraction.
+ */
+export async function getAdminPendingNarratives(limit = 50) {
+  const response = await fetch(`${API_BASE}/admin/pending-narratives?limit=${limit}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/recent-claims
+ * Returns the most recently extracted claims.
+ */
+export async function getAdminRecentClaims(limit = 20) {
+  const response = await fetch(`${API_BASE}/admin/recent-claims?limit=${limit}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/collection-logs
+ * Returns recent entries from the collection.log file.
+ */
+export async function getAdminCollectionLogs(lines = 100) {
+  const response = await fetch(`${API_BASE}/admin/collection-logs?lines=${lines}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/stats
+ * Returns aggregated statistics for the admin dashboard.
+ */
+export async function getAdminStats() {
+  const response = await fetch(`${API_BASE}/admin/stats`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+// ---------------------------------------------------------------------------
+// AI Prompt Streaming API
+// ---------------------------------------------------------------------------
+
 /**
  * POST /api/query/ai_prompt  (Server-Sent Events streaming)
  *
@@ -296,5 +393,15 @@ export async function streamAIPrompt(promptText, { signal, onPhase, onChunk, onD
     citations,
   };
 
+  // Stream the recommendation text word-by-word for the typewriter effect
+  const words = finalData.recommendation.split(" ");
+  for (const word of words) {
+    await delay(40);
+    onChunk?.(" " + word);
+  }
+
+  await delay(300);
   onDone?.(finalData);
 }
+
+export { ApiError };
