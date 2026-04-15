@@ -27,8 +27,8 @@ class GroqInterface:
 
         self.current_key_index = 0
         self.clients = {i: Groq(api_key=key) for i, key in enumerate(self.keys)}
-        self.model = "llama-3.3-70b-versatile"
-        self.max_completion_tokens = 2048
+        self.model = "openai/gpt-oss-20b"
+        self.max_completion_tokens = 4096  # Increased from 2048 to avoid truncation
         self._exhausted_keys = set()  # keys that hit 429 this session
 
         logger.info(f"GroqInterface initialized with {len(self.keys)} API key(s).")
@@ -66,6 +66,12 @@ class GroqInterface:
         """
         Send a prompt to Groq. On 429, automatically rotates to the next key
         and retries. Tries each key once before giving up.
+        
+        Returns:
+            str: The response content, or raises RuntimeError on failure.
+            
+        Raises:
+            RuntimeError: On API errors or if response was truncated due to token limit.
         """
         attempts = 0
         max_attempts = len(self.keys)
@@ -78,10 +84,23 @@ class GroqInterface:
                     max_tokens=self.max_completion_tokens,
                     temperature=0.5,
                 )
-                return response.choices[0].message.content
+                
+                choice = response.choices[0]
+                finish_reason = getattr(choice, 'finish_reason', None)
+                
+                # Check if response was truncated
+                if finish_reason == "length":
+                    logger.warning(f"Response truncated due to max_tokens limit on {self._active_key_label}")
+                    raise RuntimeError("Response truncated: max_tokens limit reached. Response incomplete.")
+                
+                return choice.message.content
 
             except Exception as e:
                 error_str = str(e)
+                
+                # Re-raise truncation errors without rotation
+                if "truncated" in error_str.lower():
+                    raise
 
                 # Detect rate limit (429)
                 if "429" in error_str or "rate_limit" in error_str or "quota" in error_str.lower():

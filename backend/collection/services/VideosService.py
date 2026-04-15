@@ -1,6 +1,7 @@
 import sqlite3
 import os
 import logging
+import re
 
 from Config import YOUTUBE_API
 from app.api.MetadataGetter import MetadataGetter
@@ -8,6 +9,32 @@ from app.api.TranscriptGetter import TranscriptGetter
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 logger = logging.getLogger(__name__)
+
+# Maximum video duration in seconds (1 hour = 3600 seconds)
+MAX_VIDEO_DURATION_SECONDS = 3600
+
+
+def parse_iso8601_duration(duration_str: str) -> int:
+    """
+    Parse ISO 8601 duration string (e.g., PT1H5M20S) to total seconds.
+    Returns 0 if parsing fails.
+    """
+    if not duration_str:
+        return 0
+    
+    # Match hours, minutes, seconds from ISO 8601 duration
+    # Format: PT[nH][nM][nS] where n is a number
+    pattern = r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?'
+    match = re.match(pattern, duration_str)
+    
+    if not match:
+        return 0
+    
+    hours = int(match.group(1) or 0)
+    minutes = int(match.group(2) or 0)
+    seconds = int(match.group(3) or 0)
+    
+    return hours * 3600 + minutes * 60 + seconds
 
 class VideosService:
 
@@ -108,6 +135,13 @@ class VideosService:
 
                 if not video_id:
                     logger.warning(f"Skipping a video record for channel {channel_id} due to missing video_id.")
+                    continue
+
+                # Skip videos longer than MAX_VIDEO_DURATION_SECONDS (default 1 hour)
+                duration_str = video.get("duration", "")
+                duration_seconds = parse_iso8601_duration(duration_str)
+                if duration_seconds > MAX_VIDEO_DURATION_SECONDS:
+                    logger.info(f"Skipping video {video_id}: Duration {duration_str} ({duration_seconds}s) exceeds {MAX_VIDEO_DURATION_SECONDS}s limit.")
                     continue
 
                 try:

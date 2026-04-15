@@ -219,7 +219,104 @@ export async function getCurrentUser() {
   }
 }
 
-export { ApiError };
+// ---------------------------------------------------------------------------
+// Admin API (Protected Routes)
+// ---------------------------------------------------------------------------
+
+/**
+ * GET /api/admin/pipeline-status
+ * Returns pipeline processing status for all stages.
+ */
+export async function getAdminPipelineStatus() {
+  const response = await fetch(`${API_BASE}/admin/pipeline-status`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/pending-claims
+ * Returns transcripts that need claim extraction.
+ */
+export async function getAdminPendingClaims(limit = 50) {
+  const response = await fetch(`${API_BASE}/admin/pending-claims?limit=${limit}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/pending-narratives
+ * Returns transcripts that need narrative extraction.
+ */
+export async function getAdminPendingNarratives(limit = 50) {
+  const response = await fetch(`${API_BASE}/admin/pending-narratives?limit=${limit}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/recent-claims
+ * Returns the most recently extracted claims.
+ */
+export async function getAdminRecentClaims(limit = 20) {
+  const response = await fetch(`${API_BASE}/admin/recent-claims?limit=${limit}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/collection-logs
+ * Returns recent entries from the collection.log file.
+ */
+export async function getAdminCollectionLogs(lines = 100) {
+  const response = await fetch(`${API_BASE}/admin/collection-logs?lines=${lines}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/stats
+ * Returns aggregated statistics for the admin dashboard.
+ */
+export async function getAdminStats() {
+  const response = await fetch(`${API_BASE}/admin/stats`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+// ---------------------------------------------------------------------------
+// AI Prompt Streaming API
+// ---------------------------------------------------------------------------
+
 /**
  * POST /api/query/ai_prompt  (Server-Sent Events streaming)
  *
@@ -241,27 +338,41 @@ export { ApiError };
  * back to a simulated streaming response so the UI can be developed
  * without the backend endpoint.
  */
+/**
+ * POST /api/prompt
+ *
+ * Calls the real backend RAG endpoint. Simulates loading phases since the
+ * backend returns a single JSON response rather than a stream.
+ *
+ * Backend returns: { answer, creators: { matched, not_found }, query }
+ * Frontend expects onDone({ recommendation, citations })
+ */
 export async function streamAIPrompt(promptText, { signal, onPhase, onChunk, onDone } = {}) {
+  const delay = (ms) =>
+    new Promise((res, rej) => {
+      const t = setTimeout(res, ms);
+      signal?.addEventListener("abort", () => { clearTimeout(t); rej(new DOMException("", "AbortError")); }, { once: true });
+    });
+
+  // Simulate parsing phase while the request is in flight
+  onPhase?.("parsing");
+  await delay(600);
+  onPhase?.("fetching");
+
   let response;
   try {
-    response = await fetch(`${API_BASE}/query/ai_prompt`, {
+    response = await fetch(`${API_BASE}/prompt`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         ...getAuthHeaders(),
       },
-      body: JSON.stringify({ prompt: promptText }),
+      body: JSON.stringify({ query: promptText }),
       signal,
     });
   } catch (networkErr) {
-    // Backend unreachable — fall back to mock for development
     if (networkErr.name === "AbortError") throw networkErr;
-    return _mockStream(promptText, { signal, onPhase, onChunk, onDone });
-  }
-
-  // 404 / not-yet-implemented → mock
-  if (response.status === 404) {
-    return _mockStream(promptText, { signal, onPhase, onChunk, onDone });
+    throw new ApiError("Unable to reach the backend. Is the server running?", 0);
   }
 
   if (!response.ok) {
@@ -272,87 +383,45 @@ export async function streamAIPrompt(promptText, { signal, onPhase, onChunk, onD
     );
   }
 
-  // Read the NDJSON stream
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
+  const data = await response.json();
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop(); // keep incomplete last line
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const event = JSON.parse(trimmed);
-        if (event.phase)  onPhase?.(event.phase);
-        if (event.chunk)  onChunk?.(event.chunk);
-        if (event.done)   onDone?.(event.data ?? null);
-      } catch {
-        // malformed line — skip
-      }
-    }
-  }
-
-  // Handle any remaining data
-  if (buffer.trim()) {
-    try {
-      const event = JSON.parse(buffer.trim());
-      if (event.done) onDone?.(event.data ?? null);
-    } catch { /* ignore */ }
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* DEVELOPMENT MOCK — remove or gate behind an env flag in production  */
-/* ------------------------------------------------------------------ */
-async function _mockStream(prompt, { signal, onPhase, onChunk, onDone }) {
-  const delay = (ms) =>
-    new Promise((res, rej) => {
-      const t = setTimeout(res, ms);
-      signal?.addEventListener("abort", () => { clearTimeout(t); rej(new DOMException("", "AbortError")); }, { once: true });
-    });
-
-  onPhase?.("parsing");
-  await delay(800);
-  onPhase?.("fetching");
-  await delay(1000);
   onPhase?.("synthesizing");
-  await delay(700);
+  await delay(400);
 
-  // Build a mock structured response based on the prompt
-  const mockData = {
-    recommendation:
-      `Based on the narratives in the database, this is a mock response for: "${prompt}". ` +
-      "Once the /api/query/ai_prompt backend endpoint is implemented, real grounded answers will appear here.",
-    key_strengths: [
-      "Strong topical alignment with audience interests in tech and software",
-      "Positive sentiment scores across recent videos (avg 0.72)",
-      "Low toxicity profile — suitable for family-friendly brand adjacency",
-    ],
-    potential_risks: [
-      "Occasional controversy in comment sections around competitive products",
-      "Some claims flagged with toxicity scores above 0.4 in Q1 videos",
-    ],
-    citations: [
-      { id: 12, type: "narrative", text: "AI tools replace creative workflows — narrative cluster" },
-      { id: 7,  type: "narrative", text: "Open source vs proprietary software debate" },
-      { id: "dQw4w9WgXcQ", type: "video", text: "Video: Deep dive into LLM benchmarks" },
-    ],
+  // Map backend response shape → frontend StructuredResponse shape
+  const matched = data.creators?.matched || [];
+  const notFound = data.creators?.not_found || [];
+
+  const citations = matched.map((c) => ({
+    id: c.channel_id,
+    type: "narrative",
+    text: c.channel_name,
+  }));
+
+  // Append a note about unrecognised creators if any
+  const notFoundNote = notFound.length > 0
+    ? `\n\nNote: The following creators were not found in the database: ${notFound.join(", ")}.`
+    : "";
+
+  const finalData = {
+    recommendation: (data.answer || "") + notFoundNote,
+    citations,
   };
 
   // Stream the recommendation text word-by-word for the typewriter effect
-  const words = mockData.recommendation.split(" ");
+  const words = finalData.recommendation.split(" ");
   for (const word of words) {
     await delay(40);
     onChunk?.(" " + word);
   }
 
   await delay(300);
+<<<<<<< HEAD
   onDone?.(mockData);
 }
+=======
+  onDone?.(finalData);
+}
+
+export { ApiError };
+>>>>>>> a282973e0f01b94ab8a670e1f04f4b36cb3a0085

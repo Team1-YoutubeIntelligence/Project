@@ -5,6 +5,7 @@ import time
 import logging
 #from app.api.gemini_interface import GeminiInterface
 from app.api.GroqInterface import GroqInterface
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 try:
     import tiktoken
@@ -16,7 +17,11 @@ except ImportError:
         # Rough approximation: ~4 chars per token
         return len(text) // 4
 
-
+# Chunking configuration for sliding window
+M = 2  # Number of chunks per window (reduced from 5)
+window_stride = 1
+chunk_size = 2500  # Reduced from 2000
+chunk_overlap = 20
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 
@@ -88,89 +93,232 @@ class ClaimService:
         self.groq = GroqInterface()
         #self.gemini = GeminiInterface(model_name="gemma-3-12b-it")
 
-    def _extract_claims_with_llm(self, transcript_text: str) -> list[dict]:
-        """Call the LLM and parse its JSON response into a list of claim dicts.
-        Each dict has: claim_text (str), sentiment (float), toxicity (float).
-        Raises on any failure so the caller can abort the transaction."""
-
-        full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
-        token_count = count_tokens(full_prompt)
-        print (f"Prompt token count: {token_count} tokens (transcript: {count_tokens(transcript_text)} tokens)")
-        logger.info(f"Prompt token count: {token_count} tokens (transcript: {count_tokens(transcript_text)} tokens)")
-        # Groq TPM limit (8000) includes input + max_completion_tokens (2048)
-        # Using cl100k_base tokenizer which may undercount, so be conservative
-        if(token_count > 5000):
-            logger.warning("Transcript is too long for LLM processing. Skipping.")
-            return []
-        logger.debug("Sending transcript to LLM for claim extraction.")
-        logger.info(full_prompt)
-        try:
-            raw = self.groq.send_prompt(full_prompt)
-            logger.debug("LLM response received.")
-        except Exception as e:
-            logger.error(f"LLM API call failed: {e}", exc_info=True)
-            raise RuntimeError(f"LLM error: {str(e)}")
-
-        if not raw or not raw.strip():
-            logger.warning("LLM returned an empty or whitespace-only response.")
-            raise ValueError("LLM returned an empty response.")
-
-        # Clean the raw response
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
-            raw = raw.strip()
-
-        try:
-            claims = json.loads(raw)
-        except json.JSONDecodeError as e:
-            logger.error(f"Failed to decode JSON from LLM response: {e}", exc_info=True)
-            logger.debug(f"Raw LLM response was: {raw}")
-            raise ValueError(f"LLM returned invalid JSON: {e}")
-
-        if not isinstance(claims, list):
-            logger.warning(f"LLM response was not a JSON array, but type {type(claims)}.")
-            raise ValueError(f"Expected a JSON array, got: {type(claims)}")
-
-        # Validate and structure the claims
-        result = []
-        for i, c in enumerate(claims):
-            if isinstance(c, str) and c.strip():
-                claim_obj = {"claim_text": c.strip(), "sentiment": 0.0, "toxicity": 0.0}
-                result.append(claim_obj)
-                logger.debug(f"Processed claim {i+1} (string format): {claim_obj}")
-            elif isinstance(c, dict) and c.get("claim_text", "").strip():
-                try:
-                    claim_obj = {
-                        "claim_text": c["claim_text"].strip(),
-                        "sentiment": float(c.get("sentiment", 0.0)),
-                        "toxicity": float(c.get("toxicity", 0.0)),
-                    }
-                    result.append(claim_obj)
-                    logger.debug(f"Processed claim {i+1} (dict format): {claim_obj}")
-                except (ValueError, TypeError) as e:
-                    logger.warning(f"Skipping malformed claim object at index {i}: {c}. Error: {e}")
-            else:
-                logger.warning(f"Skipping invalid item in claims array at index {i}: {c}")
+    def _try_recover_partial_json(self, raw: str) -> list | None:
+        """
+        Attempt to recover complete claim objects from truncated JSON.
+        Looks for the last complete JSON object and tries to parse up to that point.
         
-        logger.info(f"Successfully extracted {len(result)} valid claims from LLM response.")
-        return result
+        Args:
+            raw: The raw (possibly truncated) JSON string
+            
+        Returns:
+            list of claims if recovery successful, None otherwise
+        """
+        if not raw or not raw.strip().startswith('['):
+            return None
+        
+        # Find positions of all complete objects (ending with })
+        # We'll try progressively shorter strings until we find valid JSON
+        last_brace = raw.rfind('}')
+        
+        while last_brace > 0:
+            # Try to close the array at this position
+            attempt = raw[:last_brace + 1] + ']'
+            try:
+                claims = json.loads(attempt)
+                if isinstance(claims, list) and len(claims) > 0:
+                    return claims
+            except json.JSONDecodeError:
+                pass
+            
+            # Try the previous closing brace
+            last_brace = raw.rfind('}', 0, last_brace)
+        
+        return None
 
-    def _process_transcript(self, conn: sqlite3.Connection, transcript_id: int, video_id: str, transcript_text: str) -> bool:
+    def _create_windows(self, transcript_text: str) -> list[str]:
+        """Split transcript into overlapping windows using sliding window approach."""
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+            length_function=len,
+            is_separator_regex=False,
+        )
+
+        raw_chunks = text_splitter.split_text(transcript_text)
+        windows = []
+        for i in range(0, len(raw_chunks), window_stride):
+            window_group = raw_chunks[i : i + M]
+            combined_text = "\n\n...[CHUNK BREAK]...\n\n".join(window_group)
+            windows.append(combined_text)
+            if i + M >= len(raw_chunks):
+                break
+        return windows
+
+    def _estimate_transcript_tokens(self, transcript_text: str, max_completion_tokens: int = 1024) -> int:
+        """
+        Estimate total tokens needed to process a transcript with chunking.
+        Returns the sum of tokens for all windows.
+        """
+        windows = self._create_windows(transcript_text)
+        total_tokens = 0
+        
+        for i, window_text in enumerate(windows):
+            full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript Window ({i+1}/{len(windows)}):\n{window_text}"
+            total_tokens += count_tokens(full_prompt) + max_completion_tokens
+        
+        return total_tokens
+
+    def _extract_claims_with_llm(self, transcript_text: str, token_usage_log: list = None, tpm_limit: int = 8000, max_completion_tokens: int = 1024) -> tuple[list[dict], bool]:
+        """
+        Call the LLM using a sliding window approach and parse its JSON 
+        responses into a combined list of claim dicts.
+        Each dict has: claim_text (str), sentiment (float), toxicity (float).
+        
+        Args:
+            transcript_text: The transcript to process
+            token_usage_log: Shared list of (timestamp, token_count) for TPM tracking
+            tpm_limit: Maximum tokens per minute
+            max_completion_tokens: Buffer for completion tokens per window
+            
+        Returns:
+            tuple: (list of claims, all_windows_succeeded bool)
+        """
+        windows = self._create_windows(transcript_text)
+        logger.info(f"Split transcript into {len(windows)} windows.")
+        
+        all_claims = []
+        windows_succeeded = 0
+        windows_failed = 0
+
+        for index, window_text in enumerate(windows):
+            full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript Window ({index+1}/{len(windows)}):\n{window_text}"
+            input_tokens = count_tokens(full_prompt)
+            window_tokens = input_tokens + max_completion_tokens
+            logger.debug(f"Window {index+1}/{len(windows)} estimated tokens: {window_tokens}")
+
+            # TPM rate limiting per window
+            if token_usage_log is not None:
+                while True:
+                    now = time.time()
+                    cutoff = now - 60
+                    # Prune old entries
+                    token_usage_log[:] = [(ts, tokens) for ts, tokens in token_usage_log if ts > cutoff]
+                    tokens_used = sum(tokens for _, tokens in token_usage_log)
+                    
+                    if tokens_used + window_tokens <= tpm_limit:
+                        break
+                    
+                    wait_time = 5
+                    logger.info(f"Window {index+1} waiting for TPM budget ({tokens_used}/{tpm_limit} used, need {window_tokens}). Waiting {wait_time}s...")
+                    time.sleep(wait_time)
+
+            # Retry loop for rate limit errors
+            max_retries = 5
+            retry_wait = 30  # seconds to wait on 429 error
+            raw = None
+            
+            for attempt in range(max_retries):
+                try:
+                    raw = self.groq.send_prompt(full_prompt)
+                    logger.debug(f"LLM response received for window {index+1}.")
+                    
+                    # Log token usage after successful call
+                    if token_usage_log is not None:
+                        token_usage_log.append((time.time(), window_tokens))
+                    
+                    # Reset exhausted keys after successful call
+                    self.groq.reset_exhausted_keys()
+                    break  # Success, exit retry loop
+                    
+                except Exception as e:
+                    error_str = str(e).lower()
+                    is_rate_limit = "rate" in error_str or "429" in error_str or "exhausted" in error_str
+                    is_truncation = "truncated" in error_str
+                    
+                    if is_truncation:
+                        # Truncation means response was cut off - don't retry, just warn and continue
+                        logger.warning(f"Window {index+1}: Response truncated (too many claims). Skipping window.")
+                        windows_failed += 1
+                        raw = None
+                        break
+                    elif is_rate_limit and attempt < max_retries - 1:
+                        logger.warning(f"Window {index+1} rate limited (attempt {attempt+1}/{max_retries}). Waiting {retry_wait}s before retry...")
+                        # Reset exhausted keys so they can be tried again after waiting
+                        self.groq.reset_exhausted_keys()
+                        time.sleep(retry_wait)
+                        continue
+                    else:
+                        logger.warning(f"LLM error on window {index+1}: {str(e)} — window failed after {attempt+1} attempts.")
+                        windows_failed += 1
+                        raw = None
+                        break
+            
+            if raw is None:
+                continue  # Move to next window
+
+            if not raw.strip():
+                logger.debug(f"Empty response for window {index+1}.")
+                windows_succeeded += 1  # Empty response is still a valid completion
+                continue
+
+            # Clean markdown code blocks
+            if raw.startswith("```"):
+                raw = raw.split("```")[1]
+                if raw.startswith("json"):
+                    raw = raw[4:]
+                raw = raw.strip()
+
+            try:
+                claims = json.loads(raw)
+            except json.JSONDecodeError as e:
+                # Try to recover partial JSON - find last complete object
+                logger.warning(f"JSON decode failed on window {index+1}. Attempting partial recovery...")
+                claims = self._try_recover_partial_json(raw)
+                if claims is None:
+                    logger.warning(f"Could not recover any claims from window {index+1}. Raw output: {raw[:100]}...")
+                    windows_failed += 1
+                    continue
+                logger.info(f"Recovered {len(claims)} claims from truncated response in window {index+1}.")
+
+            if not isinstance(claims, list):
+                logger.warning(f"Expected JSON array on window {index+1}, got {type(claims)}.")
+                windows_failed += 1
+                continue
+
+            # Handle both old format (list of strings) and new format (list of dicts)
+            for c in claims:
+                if isinstance(c, str) and c.strip():
+                    all_claims.append({"claim_text": c.strip(), "sentiment": 0.0, "toxicity": 0.0})
+                elif isinstance(c, dict) and c.get("claim_text", "").strip():
+                    try:
+                        all_claims.append({
+                            "claim_text": c["claim_text"].strip(),
+                            "sentiment": float(c.get("sentiment", 0.0)),
+                            "toxicity": float(c.get("toxicity", 0.0)),
+                        })
+                    except (ValueError, TypeError) as e:
+                        logger.warning(f"Skipping malformed claim in window {index+1}: {c}. Error: {e}")
+            
+            windows_succeeded += 1
+
+        all_windows_succeeded = (windows_failed == 0)
+        logger.info(f"Extracted {len(all_claims)} total claims from {len(windows)} windows. "
+                   f"Succeeded: {windows_succeeded}, Failed: {windows_failed}")
+        return all_claims, all_windows_succeeded
+
+    def _process_transcript(self, conn: sqlite3.Connection, transcript_id: int, video_id: str, transcript_text: str, 
+                            token_usage_log: list = None, tpm_limit: int = 8000, max_completion_tokens: int = 1024) -> bool:
         """
         Atomically extract claims from one transcript and mark it as processed.
+        Uses chunking/sliding window for long transcripts.
+        Only commits if ALL windows complete successfully - ensures no duplicate processing after crashes.
         Inserts all claims and updates are_claims_extracted = 1 in a single transaction.
-        Returns True on success, False if the LLM fails (transaction is rolled back).
+        Returns True on success, False if any window fails (transaction is rolled back).
         """
         start_time = time.time()
-        logger.info(f"Starting single-threaded claim extraction for transcript {transcript_id} (video: {video_id}).")
+        logger.info(f"Starting claim extraction for transcript {transcript_id} (video: {video_id}).")
         
         try:
-            claims = self._extract_claims_with_llm(transcript_text)
+            claims, all_windows_succeeded = self._extract_claims_with_llm(transcript_text, token_usage_log, tpm_limit, max_completion_tokens)
             logger.info(f"Extracted {len(claims)} claims in {time.time() - start_time:.2f}s.")
         except Exception as e:
             logger.error(f"LLM error for transcript {transcript_id}: {e}", exc_info=True)
+            return False
+
+        # Only commit if ALL windows succeeded - prevents partial processing
+        if not all_windows_succeeded:
+            logger.warning(f"Transcript {transcript_id}: Not all windows succeeded. Skipping commit to allow retry later.")
             return False
 
         try:
@@ -197,8 +345,7 @@ class ClaimService:
     def extract_claims_from_transcripts_with_no_claims(self, tpm_limit: int = 8000) -> None:
         """
         For each unprocessed transcript, extract claims and mark it done.
-        Uses single-threaded processing with TPM rate limiting.
-        Optimizes throughput by picking transcripts that fit in the current token window.
+        Uses chunking/sliding window for long transcripts with TPM rate limiting per window.
         
         Args:
             tpm_limit: Maximum tokens per minute (default 8000, conservative for Groq's 8000 limit)
@@ -222,86 +369,33 @@ class ClaimService:
             conn.close()
             return
 
-        # TPM tracking: list of (timestamp, token_count) tuples
+        # Shared TPM tracking: list of (timestamp, token_count) tuples
+        # This is passed to _extract_claims_with_llm for per-window rate limiting
         token_usage_log: list[tuple[float, int]] = []
-        # Claim extraction output is small JSON (~500 tokens), use 1024 as buffer
         max_completion_tokens = 1024
-        
-        def get_tokens_used_last_minute() -> int:
-            """Sum tokens used in the last 60 seconds, pruning old entries."""
-            nonlocal token_usage_log
-            now = time.time()
-            cutoff = now - 60
-            # Prune old entries
-            token_usage_log = [(ts, tokens) for ts, tokens in token_usage_log if ts > cutoff]
-            return sum(tokens for _, tokens in token_usage_log)
-
-        # Pre-calculate token counts for all transcripts
-        # Each entry: (transcript_id, video_id, transcript_text, estimated_total)
-        transcript_queue: list[tuple[int, str, str, int]] = []
-        skipped = 0
-        
-        for transcript_id, video_id, transcript_text in transcripts:
-            full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript: {transcript_text}"
-            input_tokens = count_tokens(full_prompt)
-            estimated_total = input_tokens + max_completion_tokens
-            
-            print(f"Transcript {transcript_id}: input={input_tokens}, estimated_total={estimated_total}, limit={tpm_limit}")
-            
-            # Skip transcripts that can never fit in TPM limit (even with 0 tokens used)
-            if estimated_total > tpm_limit:
-                logger.warning(f"Transcript {transcript_id} too large ({estimated_total} estimated tokens > {tpm_limit} TPM limit). Skipping.")
-                skipped += 1
-                continue
-            
-            transcript_queue.append((transcript_id, video_id, transcript_text, estimated_total))
-        
-        # Sort by estimated_total ascending (smallest first for better packing)
-        transcript_queue.sort(key=lambda x: x[3])
-        logger.info(f"Queued {len(transcript_queue)} transcripts for processing (skipped {skipped} too large).")
 
         processed = 0
         
-        while transcript_queue:
-            tokens_used = get_tokens_used_last_minute()
-            available_tokens = tpm_limit - tokens_used
+        for transcript_id, video_id, transcript_text in transcripts:
+            windows_count = len(self._create_windows(transcript_text))
+            logger.info(f"Processing transcript {transcript_id} (video: {video_id}, windows: {windows_count}). "
+                       f"Progress: {processed}/{len(transcripts)}")
             
-            # Find a transcript that fits in the current window
-            selected_idx = None
-            for i, (transcript_id, video_id, transcript_text, estimated_total) in enumerate(transcript_queue):
-                if estimated_total <= available_tokens:
-                    selected_idx = i
-                    break
-            
-            if selected_idx is None:
-                # No transcript fits, wait for token window to clear
-                wait_time = 5
-                logger.info(f"No transcript fits in current window ({tokens_used}/{tpm_limit} used, "
-                           f"smallest needs {transcript_queue[0][3]}). Waiting {wait_time}s...")
-                time.sleep(wait_time)
-                continue
-            
-            # Pop the selected transcript from queue
-            transcript_id, video_id, transcript_text, estimated_total = transcript_queue.pop(selected_idx)
-            
-            # Process the transcript
-            logger.info(f"Processing transcript {transcript_id} (video: {video_id}). "
-                       f"Estimated tokens: {estimated_total}, TPM used: {tokens_used}/{tpm_limit}, "
-                       f"Remaining in queue: {len(transcript_queue)}")
-            
-            success = self._process_transcript(conn, transcript_id, video_id, transcript_text)
+            success = self._process_transcript(
+                conn, transcript_id, video_id, transcript_text,
+                token_usage_log=token_usage_log, 
+                tpm_limit=tpm_limit, 
+                max_completion_tokens=max_completion_tokens
+            )
             
             if success:
-                # Log token usage (use estimated since we don't get actual from API)
-                token_usage_log.append((time.time(), estimated_total))
                 processed += 1
-                logger.info(f"Transcript {transcript_id} processed successfully. "
-                           f"Progress: {processed}/{len(transcripts) - skipped}")
+                logger.info(f"Transcript {transcript_id} processed successfully.")
             else:
                 logger.warning(f"Transcript {transcript_id} failed to process.")
         
         conn.close()
-        logger.info(f"Claim extraction finished. Processed: {processed}, Skipped: {skipped}, Total: {len(transcripts)}")
+        logger.info(f"Claim extraction finished. Processed: {processed}, Total: {len(transcripts)}")
 
 
 def extract_claims_from_transcripts_with_no_claims(tpm_limit: int = 8000) -> None:

@@ -70,6 +70,7 @@ def create_app() -> Flask:
     from app.routes.narrative_search import narrative_search_bp
     from app.routes.comments import comments_bp
     from app.routes.auth import auth_bp
+    from app.routes.admin import admin_bp
     from app.routes.prompt import prompt_bp
     from app.routes.creator_summary import creator_summary_bp
 
@@ -83,6 +84,7 @@ def create_app() -> Flask:
     app.register_blueprint(narrative_search_bp)
     app.register_blueprint(comments_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
     app.register_blueprint(prompt_bp)
     app.register_blueprint(creator_summary_bp)
 
