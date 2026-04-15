@@ -72,6 +72,7 @@ export default function App() {
 
   // Shared query state — header search and page search both use this
   const [channelInput, setChannelInput] = useState("");
+  const [narrativeQuery, setNarrativeQuery] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -120,11 +121,14 @@ export default function App() {
       case "sentiment":
         return <SentimentAnalysisPage {...shared} />;
       case "narratives":
-        return <NarrativesPage />;
+        return <NarrativesPage initialQuery={narrativeQuery} />;
       case "trends":
         return <PlaceholderPage title="Trend Detection" icon="📈" desc="This section will show temporal discussion patterns, claim frequency over time, and peak detection across analyzed channels." />;
-      case "ai-prompt":                     // ← NEW
-        return <AIPromptPage />;
+      case "ai-prompt":
+        return <AIPromptPage
+          onGoToNarratives={(query) => { setNarrativeQuery(query); setActiveSection("narratives"); }}
+          onGoToChannel={(channelName) => { setChannelInput(channelName); setActiveSection("sentiment"); handleAnalyze(channelName); }}
+        />;
       case "settings":
         return <PlaceholderPage title="Settings" icon="⚙" desc="Configuration options for API keys, analysis parameters, risk thresholds, and notification preferences." />;
       default:
@@ -520,7 +524,7 @@ function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onA
 
   return (
       <div className="page">
-        <div className="page-intro"><h1>Claims Database</h1><p>Query claims by YouTube channel. Results displayed in a sortable table.</p></div>
+        {result && <div className="page-intro"><h1>Claims Database</h1><p>Query claims by YouTube channel. Results displayed in a sortable table.</p></div>}
 
         <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
 
@@ -580,9 +584,7 @@ function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onA
             </>
         )}
 
-        {!result && !loading && !error && (
-            <div className="empty-state-box"><span className="empty-icon">🔍</span><p>Enter a channel name or ID above to view claims.</p></div>
-        )}
+        {!result && !loading && !error && <ClaimsHeroSection />}
       </div>
   );
 }
@@ -621,8 +623,8 @@ function HighlightText({ text, query }) {
 /* ================================================================
    NARRATIVES SEARCH PAGE
    ================================================================ */
-function NarrativesPage() {
-  const [searchInput, setSearchInput] = useState("");
+function NarrativesPage({ initialQuery = "" }) {
+  const [searchInput, setSearchInput] = useState(initialQuery);
   const [narResults, setNarResults] = useState(null);
   const [narLoading, setNarLoading] = useState(false);
   const [narError, setNarError] = useState(null);
@@ -630,6 +632,11 @@ function NarrativesPage() {
 
   // AbortController ref to cancel in-flight requests
   const abortControllerRef = useRef(null);
+
+  // Auto-fire search if navigated here with an initial query
+  useEffect(() => {
+    if (initialQuery) handleNarrativeSearch(initialQuery);
+  }, []);
 
   const handleNarrativeSearch = async (input) => {
     const query = (input || searchInput || "").trim();
@@ -694,12 +701,12 @@ function NarrativesPage() {
 
   return (
       <div className="page">
-        <div className="page-intro">
+        {narResults && <div className="page-intro">
           <h1>Narrative Search</h1>
           <p>Search for narratives across all analyzed channels. Supports partial matches and fuzzy search — try typing part of a topic, channel name, or claim.</p>
-        </div>
+        </div>}
 
-        {/* Search bar */}
+        {/* Search bar — always at top */}
         <form className="search-container" onSubmit={handleSubmit}>
           <input
               type="text"
@@ -829,12 +836,30 @@ function NarrativesPage() {
         )}
 
         {!narResults && !narLoading && !narError && (
-            <div className="nar-hero">
-              <div className="nar-hero-icon">🧭</div>
-              <h2>Explore Narratives</h2>
-              <p>Search across all narratives in the database. Try topics like "AI", "climate", or even partial channel names. Fuzzy matching handles typos and partial queries automatically.</p>
-              <div className="nar-hero-examples">
-                <span>Try:</span>
+            <div className="hero-info">
+              <p className="powered-text">Cross-channel theme detection powered by semantic search and fuzzy matching</p>
+              <div className="hero-diamond">🧭</div>
+              <h2 className="hero-title">Explore Narratives</h2>
+              <p className="hero-subtext">Search across all narratives in the database — try a topic, a channel name, or part of a claim. Fuzzy matching handles typos and partial queries automatically.</p>
+              <div className="features-grid">
+                <div className="feature-card">
+                  <div className="feature-icon warning">🔗</div>
+                  <h3>Fuzzy Matching</h3>
+                  <p>Finds relevant narratives even with typos or partial search terms</p>
+                </div>
+                <div className="feature-card">
+                  <div className="feature-icon trend">🧠</div>
+                  <h3>Semantic Search</h3>
+                  <p>ChromaDB embeddings surface conceptually related narratives</p>
+                </div>
+                <div className="feature-card">
+                  <div className="feature-icon chart">🌐</div>
+                  <h3>Cross-Channel Themes</h3>
+                  <p>Spot recurring narratives across multiple creators at once</p>
+                </div>
+              </div>
+              <div className="nar-hero-examples" style={{ marginTop: "24px" }}>
+                <span>Popular topics:</span>
                 {["AI jobs", "climate", "tech", "health"].map((ex) => (
                     <button
                         key={ex}
@@ -844,6 +869,29 @@ function NarrativesPage() {
                       {ex}
                     </button>
                 ))}
+              </div>
+
+              {/* Static preview teaser */}
+              <div className="nar-preview-section">
+                <p className="nar-preview-label">What results look like</p>
+                <div className="nar-preview-list">
+                  {[
+                    { label: "AI is replacing creative jobs", desc: "Multiple creators discuss the impact of generative AI on designers, writers, and artists.", claims: 14, videos: 5, badge: "high", bar: 85 },
+                    { label: "Climate policy hurts the economy", desc: "A recurring narrative linking environmental regulations to job losses and rising energy costs.", claims: 9, videos: 3, badge: "medium", bar: 52 },
+                  ].map((item, i) => (
+                    <div key={i} className="nar-preview-card">
+                      <div className="narrative-header-row">
+                        <h3 className="nar-preview-card-title">{item.label}</h3>
+                        <span className={`narrative-badge ${item.badge}`}>{item.badge.charAt(0).toUpperCase() + item.badge.slice(1)}</span>
+                      </div>
+                      <p className="narrative-description">{item.desc}</p>
+                      <p className="narrative-meta">{item.claims} claims · {item.videos} video{item.videos !== 1 ? "s" : ""}</p>
+                      <div className="prominence-bar">
+                        <div className="prominence-fill" style={{ width: `${item.bar}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
         )}
@@ -988,10 +1036,10 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
 
   return (
       <div className="page">
-        <div className="page-intro">
+        {result && <div className="page-intro">
           <h1>Video Claims & Sentiment Analysis</h1>
           <p>Claims grouped by frequency with sentiment gauges, source links, and narrative development tracking.</p>
-        </div>
+        </div>}
 
         <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
 
@@ -1332,9 +1380,7 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
             </>
         )}
 
-        {!result && !loading && !error && (
-            <div className="empty-state-box"><span className="empty-icon">🎯</span><p>Enter a channel name or ID to analyze video claims and sentiment.</p></div>
-        )}
+        {!result && !loading && !error && <SentimentHeroSection />}
       </div>
   );
 }
@@ -1408,6 +1454,62 @@ function HeroSection() {
             <div className="feature-icon chart">📈</div>
             <h3>Trend Detection</h3>
             <p>Track temporal patterns and discussion peaks</p>
+          </div>
+        </div>
+      </div>
+  );
+}
+
+function ClaimsHeroSection() {
+  return (
+      <div className="hero-info">
+        <p className="powered-text">AI-powered extraction of factual statements, opinions, and risk signals</p>
+        <div className="hero-diamond">⚠</div>
+        <h2 className="hero-title">Claims Database</h2>
+        <p className="hero-subtext">Enter a YouTube channel name to surface every claim made across its videos — sortable by sentiment, toxicity, and date.</p>
+        <div className="features-grid">
+          <div className="feature-card">
+            <div className="feature-icon warning">📋</div>
+            <h3>Factual Claims</h3>
+            <p>Extract specific statements and assertions made across all videos</p>
+          </div>
+          <div className="feature-card">
+            <div className="feature-icon trend">💬</div>
+            <h3>Opinion Detection</h3>
+            <p>Distinguish subjective opinions from objective claims automatically</p>
+          </div>
+          <div className="feature-card">
+            <div className="feature-icon chart">☣</div>
+            <h3>Toxicity Scoring</h3>
+            <p>Flag high-risk content with per-claim toxicity and sentiment scores</p>
+          </div>
+        </div>
+      </div>
+  );
+}
+
+function SentimentHeroSection() {
+  return (
+      <div className="hero-info">
+        <p className="powered-text">Deep audience analysis across comments, claims, and narrative arcs</p>
+        <div className="hero-diamond">🎯</div>
+        <h2 className="hero-title">Video Claims & Sentiment Analysis</h2>
+        <p className="hero-subtext">Enter a YouTube channel name to analyze how audiences respond — claim by claim, video by video.</p>
+        <div className="features-grid">
+          <div className="feature-card">
+            <div className="feature-icon warning">💬</div>
+            <h3>Comment Sentiment</h3>
+            <p>LLM-scored audience reactions across top comments per video</p>
+          </div>
+          <div className="feature-card">
+            <div className="feature-icon trend">📊</div>
+            <h3>Per-Video Aggregates</h3>
+            <p>Rolled-up positive, neutral, and negative scores for every video</p>
+          </div>
+          <div className="feature-card">
+            <div className="feature-icon chart">📈</div>
+            <h3>Narrative Tracking</h3>
+            <p>See how claims cluster into narratives and develop over time</p>
           </div>
         </div>
       </div>
