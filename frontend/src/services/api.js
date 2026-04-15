@@ -394,14 +394,14 @@ export async function streamAIPrompt(promptText, { signal, onPhase, onChunk, onD
   };
 
   // Stream the recommendation text word-by-word for the typewriter effect
-  const words = mockData.recommendation.split(" ");
+  const words = finalData.recommendation.split(" ");
   for (const word of words) {
     await delay(40);
     onChunk?.(" " + word);
   }
 
   await delay(300);
-  onDone?.(mockData);
+  onDone?.(finalData);
 }
 
 export { ApiError };
