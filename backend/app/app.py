@@ -26,6 +26,7 @@ Route Structure:
     app/routes/prompt.py        POST /api/prompt                            
     app/routes/creator_summary  GET  /api/channels/<id>/summary
                                 POST /api/channels/<id>/summary/refresh
+    app/routes/brand_safety     GET  /api/channels/<id>/brand_safety_report
 
 
 
@@ -73,6 +74,7 @@ def create_app() -> Flask:
     from app.routes.admin import admin_bp
     from app.routes.prompt import prompt_bp
     from app.routes.creator_summary import creator_summary_bp
+    from app.routes.brand_safety import brand_safety_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(channels_bp)
@@ -87,6 +89,7 @@ def create_app() -> Flask:
     app.register_blueprint(admin_bp)
     app.register_blueprint(prompt_bp)
     app.register_blueprint(creator_summary_bp)
+    app.register_blueprint(brand_safety_bp)
 
     return app
 

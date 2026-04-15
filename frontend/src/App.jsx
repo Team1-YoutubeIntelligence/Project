@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import "./App.css";
-import { queryChannel, narrativeSearch, fetchCreatorSummary, refreshCreatorSummary, ApiError } from "./services/api";
+import { queryChannel, narrativeSearch, fetchCreatorSummary, refreshCreatorSummary, fetchBrandSafetyReport, ApiError } from "./services/api";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import {
@@ -36,6 +36,7 @@ const NAV_ITEMS = [
   { id: "sentiment", label: "Sentiment", icon: "🎯" },
   { id: "narratives", label: "Narratives", icon: "🧭" },
   { id: "trends", label: "Trends", icon: "📈" },
+  { id: "brand-safety", label: "Brand Safety", icon: "🛡" },
   { id: "ai-prompt",  label: "AI Insights", icon: "◆"  },
   { id: "settings", label: "Settings", icon: "⚙" },
 ];
@@ -124,6 +125,8 @@ export default function App() {
         return <NarrativesPage initialQuery={narrativeQuery} />;
       case "trends":
         return <PlaceholderPage title="Trend Detection" icon="📈" desc="This section will show temporal discussion patterns, claim frequency over time, and peak detection across analyzed channels." />;
+      case "brand-safety":
+        return <BrandSafetyPage {...shared} />;
       case "ai-prompt":
         return <AIPromptPage
           onGoToNarratives={(query) => { setNarrativeQuery(query); setActiveSection("narratives"); }}
@@ -336,17 +339,25 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
     return [...map.values()].map((n) => ({ ...n, videoCount: n.videoIds.size }));
   }, [allClaims]);
 
-  const riskScore = useMemo(() => {
-    if (allClaims.length === 0) return null;
-    const avgTox = allClaims.reduce((s, c) => s + (parseFloat(c.toxicity) || 0), 0) / allClaims.length;
-    const avgSent = allClaims.reduce((s, c) => s + (parseFloat(c.sentiment) || 0), 0) / allClaims.length;
-    return Math.round(clamp(avgTox * 80 + (1 - avgSent) * 20, 0, 100));
-  }, [allClaims]);
+  /* --- Brand Safety Report (powers the Risk card) --- */
+  const [bsReport, setBsReport] = useState(null);
+  useEffect(() => {
+    if (!channel?.channel_id) { setBsReport(null); return; }
+    let cancelled = false;
+    fetchBrandSafetyReport(channel.channel_id)
+      .then(data => { if (!cancelled) setBsReport(data.report); })
+      .catch(() => { if (!cancelled) setBsReport(null); });
+    return () => { cancelled = true; };
+  }, [channel?.channel_id]);
 
+  const riskScore = bsReport?.composite_risk?.score ?? null;
+  const riskVerdict = bsReport?.composite_risk?.verdict ?? "";
+  const riskColor = bsReport?.composite_risk?.color ?? "green";
   const getRiskLevel = () => {
     if (riskScore == null) return "";
-    if (riskScore < 40) return "low";
-    if (riskScore < 70) return "medium";
+    if (riskScore < 25) return "low";
+    if (riskScore < 50) return "low";
+    if (riskScore < 75) return "medium";
     return "high";
   };
 
@@ -395,12 +406,24 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
               {riskScore !== null && (
                   <div className="risk-card">
                     <div className="risk-header">
-                      <h3>Risk Assessment</h3>
+                      <div>
+                        <h3>Risk Assessment</h3>
+                        {riskVerdict && <p className="risk-verdict-text">{riskVerdict}</p>}
+                      </div>
                       <div className={`risk-score ${getRiskLevel()}`}>{riskScore}/100</div>
                     </div>
                     <div className="risk-bar">
                       <div className="risk-fill" style={{ width: `${riskScore}%` }} />
                     </div>
+                    {bsReport && bsReport.risk_factors && bsReport.risk_factors.length > 0 && (
+                      <div className="risk-factors-preview">
+                        {bsReport.risk_factors.slice(0, 3).map((f, i) => (
+                          <span key={i} className={`risk-factor-pill ${f.severity}`}>
+                            {f.severity === "high" ? "🔴" : f.severity === "medium" ? "🟡" : "⚪"} {f.category}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
               )}
 
@@ -1490,6 +1513,354 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
       </div>
   );
 }
+
+/* ================================================================
+   BRAND SAFETY REPORT PAGE
+   ================================================================ */
+function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error, onAnalyze }) {
+  const channel = result?.channel;
+  const [report, setReport] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState(null);
+
+  useEffect(() => {
+    if (!channel?.channel_id) { setReport(null); return; }
+    let cancelled = false;
+    setReportLoading(true);
+    setReportError(null);
+    fetchBrandSafetyReport(channel.channel_id)
+      .then(data => { if (!cancelled) setReport(data.report); })
+      .catch(err => { if (!cancelled) setReportError(err.message || "Failed to load report"); })
+      .finally(() => { if (!cancelled) setReportLoading(false); });
+    return () => { cancelled = true; };
+  }, [channel?.channel_id]);
+
+  const verdictColor = (color) => {
+    const map = { green: "#22c55e", yellow: "#eab308", orange: "#f97316", red: "#ef4444" };
+    return map[color] || "#6b7280";
+  };
+
+  const suitVerdictCls = (v) => v === "Safe" ? "bs-safe" : v === "Caution" ? "bs-caution" : "bs-avoid";
+  const severityCls = (s) => s === "high" ? "bs-sev-high" : s === "medium" ? "bs-sev-med" : "bs-sev-low";
+
+  return (
+    <div className="page">
+      <div className="page-intro">
+        <h1>🛡 Brand Safety Report</h1>
+        <p>Comprehensive, data-driven brand safety intelligence for advertiser decision-making. Every metric is computed from extracted claims, narratives, and audience comments — no guesswork.</p>
+      </div>
+
+      <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+
+      {error && <ErrorBanner message={error} />}
+      {loading && <LoadingIndicator />}
+
+      {!channel && !loading && !error && (
+        <div className="empty-state-box"><span className="empty-icon">🛡</span><p>Enter a channel name to generate a brand safety report.</p></div>
+      )}
+
+      {channel && !loading && (
+        <>
+          {/* Channel mini-header */}
+          <div className="channel-card compact">
+            <div className="channel-left">
+              <div className="channel-logo small">{channel.profile_picture_url ? <img src={channel.profile_picture_url} alt={channel.name} className="channel-logo-img" referrerPolicy="no-referrer" /> : channel.name?.charAt(0).toUpperCase() || "?"}</div>
+              <div>
+                <h3>{channel.name}</h3>
+                <p className="channel-subtitle">{compactNumber(channel.subscriber_count)} subscribers</p>
+              </div>
+            </div>
+          </div>
+
+          {reportLoading && <LoadingIndicator />}
+          {reportError && <ErrorBanner message={reportError} />}
+
+          {!report && !reportLoading && !reportError && (
+            <div className="empty-state-box"><span className="empty-icon">📊</span><p>No claims data available for this channel. Analyze videos first to generate a brand safety report.</p></div>
+          )}
+
+          {report && (
+            <div className="bs-report">
+              {/* === COMPOSITE SCORE HERO === */}
+              <div className="bs-hero-card" style={{ borderColor: verdictColor(report.composite_risk.color) }}>
+                <div className="bs-hero-top">
+                  <div className="bs-hero-score-wrap">
+                    <div className="bs-hero-score" style={{ color: verdictColor(report.composite_risk.color) }}>
+                      {report.composite_risk.score}
+                    </div>
+                    <span className="bs-hero-of">/100 risk</span>
+                  </div>
+                  <div className="bs-hero-verdict">
+                    <span className="bs-hero-verdict-text" style={{ color: verdictColor(report.composite_risk.color) }}>
+                      {report.composite_risk.verdict}
+                    </span>
+                    <p className="bs-hero-sub">Based on {report.total_claims} claims across content and audience analysis</p>
+                  </div>
+                </div>
+                <div className="bs-hero-bar">
+                  <div className="bs-hero-bar-track">
+                    <div className="bs-hero-bar-fill" style={{ width: `${report.composite_risk.score}%`, background: verdictColor(report.composite_risk.color) }} />
+                    <div className="bs-hero-bar-marker" style={{ left: `${report.composite_risk.score}%` }} />
+                  </div>
+                  <div className="bs-hero-bar-labels">
+                    <span>Safe</span><span>Moderate</span><span>Elevated</span><span>High Risk</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* === 4-METRIC GRID === */}
+              <div className="bs-metrics-grid">
+                <BsMetricCard
+                  title="Controversy Index"
+                  score={report.controversy.score}
+                  label={report.controversy.label}
+                  desc="Measures sentiment polarization — high scores mean the creator takes strongly opposing stances that attract controversy."
+                  detail={`Sentiment σ: ${report.controversy.sentiment_std_dev ?? "—"}`}
+                  color={report.controversy.score >= 60 ? "#ef4444" : report.controversy.score >= 30 ? "#eab308" : "#22c55e"}
+                />
+                <BsMetricCard
+                  title="Audience Health"
+                  score={report.audience_health.score}
+                  label={report.audience_health.label}
+                  desc="How safe and engaged is the creator's audience, based on comment toxicity, sentiment, and brand safety flags."
+                  detail={report.audience_health.details?.total_comments_analyzed ? `${report.audience_health.details.total_comments_analyzed} comments analyzed` : "No comment data"}
+                  color={report.audience_health.score == null ? "#6b7280" : report.audience_health.score >= 70 ? "#22c55e" : report.audience_health.score >= 40 ? "#eab308" : "#ef4444"}
+                  invert
+                />
+                <BsMetricCard
+                  title="Content Consistency"
+                  score={report.content_consistency.score}
+                  label={report.content_consistency.label}
+                  desc="How predictable is the creator's content stance. Unpredictable creators pose higher sponsorship risk."
+                  detail={`Sentiment IQR: ${report.content_consistency.sentiment_iqr ?? "—"}`}
+                  color={report.content_consistency.score == null ? "#6b7280" : report.content_consistency.score >= 70 ? "#22c55e" : report.content_consistency.score >= 40 ? "#eab308" : "#ef4444"}
+                  invert
+                />
+                <BsMetricCard
+                  title="Toxicity Ceiling"
+                  score={Math.round((report.toxicity_ceiling ?? 0) * 100)}
+                  label={report.toxicity_ceiling > 0.35 ? "Elevated" : report.toxicity_ceiling > 0.15 ? "Moderate" : "Low"}
+                  desc="95th percentile toxicity — the worst-case content a brand might be adjacent to."
+                  detail={`Average: ${((report.avg_toxicity ?? 0) * 100).toFixed(0)}%`}
+                  color={report.toxicity_ceiling > 0.35 ? "#ef4444" : report.toxicity_ceiling > 0.15 ? "#eab308" : "#22c55e"}
+                />
+              </div>
+
+              {/* === RISK FACTORS === */}
+              {report.risk_factors && report.risk_factors.length > 0 && (
+                <div className="bs-card">
+                  <h3 className="bs-card-title">⚠ Risk Factors</h3>
+                  <p className="bs-card-sub">Specific, evidence-backed concerns for advertiser review</p>
+                  <div className="bs-risk-factors">
+                    {report.risk_factors.map((f, i) => (
+                      <div key={i} className={`bs-risk-factor ${severityCls(f.severity)}`}>
+                        <div className="bs-rf-header">
+                          <span className={`bs-rf-severity ${severityCls(f.severity)}`}>{f.severity.toUpperCase()}</span>
+                          <span className="bs-rf-category">{f.category}</span>
+                        </div>
+                        <p className="bs-rf-desc">{f.description}</p>
+                        {f.evidence && f.evidence.length > 0 && (
+                          <div className="bs-rf-evidence">
+                            {f.evidence.map((e, j) => (
+                              <span key={j} className="bs-rf-evidence-item">"{e}"</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {report.risk_factors && report.risk_factors.length === 0 && (
+                <div className="bs-card bs-no-risks">
+                  <h3 className="bs-card-title">✅ No Risk Factors Detected</h3>
+                  <p className="bs-card-sub">This creator's content and audience are within safe thresholds across all metrics.</p>
+                </div>
+              )}
+
+              {/* === ADVERTISER SUITABILITY === */}
+              <div className="bs-card">
+                <h3 className="bs-card-title">📊 Advertiser Category Suitability</h3>
+                <p className="bs-card-sub">Go/Caution/Avoid verdicts calibrated to each industry's specific risk tolerance</p>
+                <div className="bs-suit-grid">
+                  {report.advertiser_suitability.map((s, i) => (
+                    <div key={i} className={`bs-suit-item ${suitVerdictCls(s.verdict)}`}>
+                      <div className="bs-suit-top">
+                        <span className="bs-suit-icon">{s.icon}</span>
+                        <span className="bs-suit-cat">{s.category}</span>
+                      </div>
+                      <span className={`bs-suit-verdict ${suitVerdictCls(s.verdict)}`}>{s.verdict}</span>
+                      <p className="bs-suit-reason">{s.reason}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* === NARRATIVE RISK BREAKDOWN === */}
+              {report.narrative_risks && report.narrative_risks.length > 0 && (
+                <div className="bs-card">
+                  <h3 className="bs-card-title">🧭 Narrative Risk Breakdown</h3>
+                  <p className="bs-card-sub">Per-narrative risk classification with toxicity and sentiment data</p>
+                  <div className="bs-nar-risks">
+                    {report.narrative_risks.map((n, i) => (
+                      <NarrativeRiskRow key={n.id || i} narrative={n} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* === AUDIENCE HEALTH DETAIL === */}
+              {report.audience_health.score != null && (
+                <div className="bs-card">
+                  <h3 className="bs-card-title">👥 Audience Health Details</h3>
+                  <p className="bs-card-sub">Breakdown of audience comment behavior and toxicity patterns</p>
+                  <div className="bs-aud-detail-grid">
+                    <div className="bs-aud-stat">
+                      <span className="bs-aud-stat-val">{report.audience_health.details.total_comments_analyzed}</span>
+                      <span className="bs-aud-stat-label">Comments Analyzed</span>
+                    </div>
+                    <div className="bs-aud-stat">
+                      <span className="bs-aud-stat-val bs-aud-positive">{report.audience_health.details.positive_pct}%</span>
+                      <span className="bs-aud-stat-label">Positive</span>
+                    </div>
+                    <div className="bs-aud-stat">
+                      <span className="bs-aud-stat-val bs-aud-negative">{report.audience_health.details.negative_pct}%</span>
+                      <span className="bs-aud-stat-label">Negative</span>
+                    </div>
+                    <div className="bs-aud-stat">
+                      <span className="bs-aud-stat-val" style={{ color: report.audience_health.details.high_toxicity_comment_pct > 10 ? "#ef4444" : "inherit" }}>
+                        {report.audience_health.details.high_toxicity_comment_pct}%
+                      </span>
+                      <span className="bs-aud-stat-label">High-Toxicity Comments</span>
+                    </div>
+                    <div className="bs-aud-stat">
+                      <span className="bs-aud-stat-val" style={{ color: report.audience_health.details.brand_safety_flag_pct > 2 ? "#ef4444" : "inherit" }}>
+                        {report.audience_health.details.brand_safety_flag_pct}%
+                      </span>
+                      <span className="bs-aud-stat-label">Brand Safety Flagged</span>
+                    </div>
+                    <div className="bs-aud-stat">
+                      <span className="bs-aud-stat-val">{((report.audience_health.details.avg_toxicity ?? 0) * 100).toFixed(0)}%</span>
+                      <span className="bs-aud-stat-label">Avg Toxicity</span>
+                    </div>
+                  </div>
+                  {report.audience_health.worst_video && (
+                    <div className="bs-aud-worst">
+                      <span className="bs-aud-worst-label">⚠ Highest audience toxicity:</span>
+                      <span className="bs-aud-worst-title">{report.audience_health.worst_video.title}</span>
+                      <span className="bs-aud-worst-val">({(report.audience_health.worst_video.avg_toxicity * 100).toFixed(0)}% avg toxicity, {report.audience_health.worst_video.brand_safety_flags} flags)</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* === CONTROVERSY DETAIL === */}
+              {report.controversy.most_polarizing_claims && report.controversy.most_polarizing_claims.length > 0 && (
+                <div className="bs-card">
+                  <h3 className="bs-card-title">🔥 Most Polarizing Claims</h3>
+                  <p className="bs-card-sub">Claims that deviate most from the creator's average sentiment — signals for controversy risk</p>
+                  <div className="bs-polar-list">
+                    {report.controversy.most_polarizing_claims.map((c, i) => (
+                      <div key={i} className="bs-polar-item">
+                        <span className="bs-polar-rank">#{i + 1}</span>
+                        <div className="bs-polar-main">
+                          <p className="bs-polar-text">"{c.claim_text}"</p>
+                          <div className="bs-polar-meta">
+                            <span className="bs-polar-sent" style={{ color: c.sentiment >= 0.3 ? "#22c55e" : c.sentiment <= -0.2 ? "#ef4444" : "#eab308" }}>
+                              Sentiment: {(c.sentiment * 100).toFixed(0)}%
+                            </span>
+                            <span className="bs-polar-dev">Deviation: {(c.deviation * 100).toFixed(0)}%</span>
+                            {c.video_title && <span className="bs-polar-vid">📺 {c.video_title}</span>}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* --- Brand Safety sub-components --- */
+
+function BsMetricCard({ title, score, label, desc, detail, color, invert }) {
+  const displayScore = score ?? "—";
+  const barWidth = score != null ? (invert ? 100 - score : score) : 0;
+  return (
+    <div className="bs-metric-card">
+      <div className="bs-mc-header">
+        <h4 className="bs-mc-title">{title}</h4>
+        <span className="bs-mc-label" style={{ color }}>{label}</span>
+      </div>
+      <div className="bs-mc-score-row">
+        <span className="bs-mc-score" style={{ color }}>{displayScore}</span>
+        <span className="bs-mc-of">/100</span>
+      </div>
+      <div className="bs-mc-bar">
+        <div className="bs-mc-bar-fill" style={{ width: `${barWidth}%`, background: color }} />
+      </div>
+      <p className="bs-mc-desc">{desc}</p>
+      {detail && <span className="bs-mc-detail">{detail}</span>}
+    </div>
+  );
+}
+
+function NarrativeRiskRow({ narrative }) {
+  const [expanded, setExpanded] = useState(false);
+  const riskColor = narrative.risk_level === "High" ? "#ef4444" : narrative.risk_level === "Moderate" ? "#eab308" : "#22c55e";
+
+  return (
+    <div className={`bs-nar-risk-row ${expanded ? "expanded" : ""}`}>
+      <button className="bs-nar-risk-toggle" onClick={() => setExpanded(!expanded)}>
+        <div className="bs-nar-risk-left">
+          <span className="bs-nar-risk-level" style={{ color: riskColor, borderColor: riskColor }}>{narrative.risk_level}</span>
+          <span className="bs-nar-risk-label">{narrative.label}</span>
+        </div>
+        <div className="bs-nar-risk-right">
+          <span className="bs-nar-risk-stat">Tox: {(narrative.avg_toxicity * 100).toFixed(0)}%</span>
+          <span className="bs-nar-risk-stat">Sent: {(narrative.avg_sentiment * 100).toFixed(0)}%</span>
+          <span className="bs-nar-risk-stat">{narrative.claim_count} claims</span>
+          <svg className={`sa-chevron ${expanded ? "open" : ""}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
+        </div>
+      </button>
+      {expanded && (
+        <div className="bs-nar-risk-detail">
+          {narrative.description && <p className="bs-nar-risk-desc">{narrative.description}</p>}
+          <div className="bs-nar-risk-meters">
+            <div className="bs-nar-meter">
+              <span>Avg Toxicity</span>
+              <div className="bs-nar-meter-track"><div className="bs-nar-meter-fill" style={{ width: `${narrative.avg_toxicity * 100}%`, background: narrative.avg_toxicity > 0.3 ? "#ef4444" : "#eab308" }} /></div>
+              <span>{(narrative.avg_toxicity * 100).toFixed(0)}%</span>
+            </div>
+            <div className="bs-nar-meter">
+              <span>Max Toxicity</span>
+              <div className="bs-nar-meter-track"><div className="bs-nar-meter-fill" style={{ width: `${narrative.max_toxicity * 100}%`, background: narrative.max_toxicity > 0.5 ? "#ef4444" : "#eab308" }} /></div>
+              <span>{(narrative.max_toxicity * 100).toFixed(0)}%</span>
+            </div>
+            <div className="bs-nar-meter">
+              <span>Sentiment Volatility</span>
+              <div className="bs-nar-meter-track"><div className="bs-nar-meter-fill" style={{ width: `${Math.min(narrative.sentiment_volatility * 300, 100)}%`, background: narrative.sentiment_volatility > 0.3 ? "#ef4444" : "#eab308" }} /></div>
+              <span>{(narrative.sentiment_volatility * 100).toFixed(0)}%</span>
+            </div>
+          </div>
+          {narrative.claim_samples && narrative.claim_samples.length > 0 && (
+            <div className="bs-nar-risk-samples">
+              <h5>Sample Claims</h5>
+              {narrative.claim_samples.map((s, i) => <p key={i} className="bs-nar-sample">"{s}"</p>)}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 /* ================================================================
    PLACEHOLDER PAGE

@@ -732,6 +732,30 @@ input  { font-family: var(--font); color: var(--text); }
   transition: width 0.6s ease;
 }
 
+.risk-verdict-text {
+  font-size: 0.82rem;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.risk-factors-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.risk-factor-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--text-2);
+}
+.risk-factor-pill.high { color: #ef4444; }
+.risk-factor-pill.medium { color: #eab308; }
+
 /* ==========================================================================
    CLAIMS CARD
    ========================================================================== */
@@ -2470,4 +2494,265 @@ input  { font-family: var(--font); color: var(--text); }
 @keyframes pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.6; transform: scale(0.92); }
+}
+
+/* ==========================================================================
+   BRAND SAFETY REPORT
+   ========================================================================== */
+
+.bs-report { display: flex; flex-direction: column; gap: 24px; }
+
+/* --- Hero composite score card --- */
+.bs-hero-card {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  padding: 28px 32px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+  border-left: 5px solid;
+}
+.bs-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.bs-hero-score-wrap { display: flex; align-items: baseline; gap: 4px; }
+.bs-hero-score { font-size: 56px; font-weight: 800; line-height: 1; }
+.bs-hero-of { font-size: 16px; color: var(--text-3); font-weight: 500; }
+.bs-hero-verdict { flex: 1; }
+.bs-hero-verdict-text { font-size: 1.1rem; font-weight: 700; }
+.bs-hero-sub { color: var(--text-3); font-size: 0.85rem; margin-top: 4px; }
+
+.bs-hero-bar { margin-top: 4px; }
+.bs-hero-bar-track {
+  position: relative;
+  height: 10px;
+  background: var(--bg);
+  border-radius: 5px;
+  overflow: visible;
+}
+.bs-hero-bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.6s ease;
+}
+.bs-hero-bar-marker {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 16px;
+  background: var(--text-1);
+  border-radius: 2px;
+  transform: translateX(-2px);
+}
+.bs-hero-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--text-3);
+  margin-top: 4px;
+}
+
+/* --- 4-metric grid --- */
+.bs-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.bs-metric-card {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  padding: 20px 22px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+}
+.bs-mc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.bs-mc-title { font-size: 0.85rem; font-weight: 600; margin: 0; color: var(--text-2); }
+.bs-mc-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.bs-mc-score-row { display: flex; align-items: baseline; gap: 2px; margin-bottom: 10px; }
+.bs-mc-score { font-size: 32px; font-weight: 800; line-height: 1; }
+.bs-mc-of { font-size: 13px; color: var(--text-3); }
+.bs-mc-bar {
+  height: 6px;
+  background: var(--bg);
+  border-radius: 3px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.bs-mc-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+.bs-mc-desc { font-size: 0.78rem; color: var(--text-3); line-height: 1.4; margin: 0 0 6px 0; }
+.bs-mc-detail { font-size: 0.72rem; color: var(--text-3); opacity: 0.7; }
+
+/* --- Shared card --- */
+.bs-card {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  padding: 24px 28px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+}
+.bs-card-title { margin: 0 0 4px 0; font-size: 1.05rem; }
+.bs-card-sub { color: var(--text-3); font-size: 0.85rem; margin: 0 0 18px 0; }
+.bs-no-risks { border-left: 4px solid #22c55e; }
+
+/* --- Risk factors --- */
+.bs-risk-factors { display: flex; flex-direction: column; gap: 12px; }
+.bs-risk-factor {
+  padding: 14px 18px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  border-left: 4px solid;
+}
+.bs-risk-factor.bs-sev-high { border-left-color: #ef4444; }
+.bs-risk-factor.bs-sev-med { border-left-color: #eab308; }
+.bs-risk-factor.bs-sev-low { border-left-color: #6b7280; }
+.bs-rf-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.bs-rf-severity {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.bs-rf-severity.bs-sev-high { background: rgba(239,68,68,0.15); color: #ef4444; }
+.bs-rf-severity.bs-sev-med { background: rgba(234,179,8,0.15); color: #eab308; }
+.bs-rf-severity.bs-sev-low { background: rgba(107,114,128,0.15); color: #6b7280; }
+.bs-rf-category { font-weight: 600; font-size: 0.88rem; }
+.bs-rf-desc { font-size: 0.85rem; color: var(--text-2); margin: 0 0 6px 0; }
+.bs-rf-evidence { display: flex; flex-direction: column; gap: 4px; }
+.bs-rf-evidence-item {
+  font-size: 0.78rem;
+  color: var(--text-3);
+  font-style: italic;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+
+/* --- Advertiser suitability grid --- */
+.bs-suit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.bs-suit-item {
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  border-top: 3px solid transparent;
+}
+.bs-suit-item.bs-safe { border-top-color: #22c55e; }
+.bs-suit-item.bs-caution { border-top-color: #eab308; }
+.bs-suit-item.bs-avoid { border-top-color: #ef4444; }
+.bs-suit-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bs-suit-icon { font-size: 20px; }
+.bs-suit-cat { font-weight: 600; font-size: 0.85rem; }
+.bs-suit-verdict {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 10px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+.bs-suit-verdict.bs-safe { background: rgba(34,197,94,0.15); color: #22c55e; }
+.bs-suit-verdict.bs-caution { background: rgba(234,179,8,0.15); color: #eab308; }
+.bs-suit-verdict.bs-avoid { background: rgba(239,68,68,0.15); color: #ef4444; }
+.bs-suit-reason { font-size: 0.75rem; color: var(--text-3); margin: 0; line-height: 1.4; }
+
+/* --- Narrative risk rows --- */
+.bs-nar-risks { display: flex; flex-direction: column; gap: 2px; }
+.bs-nar-risk-row { border-bottom: 1px solid var(--border); }
+.bs-nar-risk-row:last-child { border-bottom: none; }
+.bs-nar-risk-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 4px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  gap: 12px;
+}
+.bs-nar-risk-toggle:hover { background: var(--bg); border-radius: var(--r-md); }
+.bs-nar-risk-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.bs-nar-risk-level {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border: 1px solid;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.bs-nar-risk-label { font-weight: 500; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bs-nar-risk-right { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.bs-nar-risk-stat { font-size: 0.75rem; color: var(--text-3); }
+.bs-nar-risk-detail { padding: 0 4px 16px 4px; }
+.bs-nar-risk-desc { font-size: 0.85rem; color: var(--text-2); margin: 0 0 12px 0; }
+.bs-nar-risk-meters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.bs-nar-meter { display: flex; align-items: center; gap: 10px; font-size: 0.78rem; color: var(--text-3); }
+.bs-nar-meter-track { flex: 1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.bs-nar-meter-fill { height: 100%; border-radius: 3px; }
+.bs-nar-risk-samples { border-top: 1px solid var(--border); padding-top: 10px; }
+.bs-nar-risk-samples h5 { margin: 0 0 6px 0; font-size: 0.8rem; color: var(--text-3); }
+.bs-nar-sample { font-size: 0.82rem; font-style: italic; color: var(--text-2); margin: 0 0 4px 0; padding-left: 10px; border-left: 2px solid var(--border); }
+
+/* --- Audience health detail grid --- */
+.bs-aud-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.bs-aud-stat {
+  text-align: center;
+  padding: 14px 10px;
+  background: var(--bg);
+  border-radius: var(--r-md);
+}
+.bs-aud-stat-val { display: block; font-size: 1.4rem; font-weight: 800; margin-bottom: 2px; }
+.bs-aud-stat-label { font-size: 0.72rem; color: var(--text-3); }
+.bs-aud-positive { color: #22c55e; }
+.bs-aud-negative { color: #ef4444; }
+.bs-aud-worst {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: rgba(239,68,68,0.06);
+  border-radius: var(--r-md);
+  font-size: 0.82rem;
+}
+.bs-aud-worst-label { color: #ef4444; font-weight: 600; }
+.bs-aud-worst-title { font-weight: 500; }
+.bs-aud-worst-val { color: var(--text-3); }
+
+/* --- Controversy polarizing claims --- */
+.bs-polar-list { display: flex; flex-direction: column; gap: 10px; }
+.bs-polar-item { display: flex; gap: 12px; align-items: flex-start; padding: 10px; background: var(--bg); border-radius: var(--r-md); }
+.bs-polar-rank { font-weight: 800; color: var(--text-3); font-size: 0.85rem; min-width: 28px; padding-top: 2px; }
+.bs-polar-main { flex: 1; }
+.bs-polar-text { font-size: 0.88rem; margin: 0 0 6px 0; font-style: italic; }
+.bs-polar-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.75rem; }
+.bs-polar-sent { font-weight: 600; }
+.bs-polar-dev { color: var(--text-3); }
+.bs-polar-vid { color: var(--text-3); }
+
+/* --- Responsive --- */
+@media (max-width: 768px) {
+  .bs-hero-top { flex-direction: column; gap: 12px; }
+  .bs-hero-score { font-size: 42px; }
+  .bs-metrics-grid { grid-template-columns: 1fr 1fr; }
+  .bs-suit-grid { grid-template-columns: 1fr; }
+  .bs-nar-risk-right { display: none; }
 }
