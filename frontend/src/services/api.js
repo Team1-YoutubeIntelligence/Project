@@ -80,6 +80,12 @@ export async function refreshCreatorSummary(channelId) {
   return handleResponse(response);
 }
 
+/** GET /api/channels/:channelId/brand_safety_report */
+export async function fetchBrandSafetyReport(channelId) {
+  const response = await fetch(`${API_BASE}/channels/${encodeURIComponent(channelId)}/brand_safety_report`);
+  return handleResponse(response);
+}
+
 /** GET /api/health */
 export async function checkHealth() {
   const response = await fetch(`${API_BASE}/health`);
