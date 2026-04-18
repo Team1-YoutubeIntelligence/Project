@@ -54,7 +54,7 @@ function AdminLogin({ onLogin }) {
       <div className="admin-login-card">
         <div className="admin-login-header">
           <span className="admin-login-icon">◆</span>
-          <h1>YIP Admin</h1>
+          <h1>BRANDSAFE Admin</h1>
           <p>Data Collection Control Panel</p>
         </div>
 
@@ -92,7 +92,7 @@ function AdminLogin({ onLogin }) {
         </form>
 
         <div className="admin-login-footer">
-          <span>YIP v0.1 · Admin Panel</span>
+          <span>BRANDSAFE v0.1 · Admin Panel</span>
         </div>
       </div>
     </div>

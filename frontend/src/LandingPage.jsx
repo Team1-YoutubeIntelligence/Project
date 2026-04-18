@@ -45,7 +45,7 @@ export default function LandingPage({ onEnter }) {
         <div className="lp-nav-inner">
           <div className="lp-brand" onClick={scrollToTop} style={{cursor:"pointer"}} title="Back to top">
             <span className="lp-brand-icon">◆</span>
-            <span className="lp-brand-name">YIP</span>
+            <span className="lp-brand-name">BRANDSAFE</span>
             <span className="lp-brand-sub">YouTube Intelligence Platform</span>
           </div>
           <nav className="lp-nav-links">
@@ -75,8 +75,7 @@ export default function LandingPage({ onEnter }) {
               </>
             ) : (
               <>
-                <button className="lp-btn-ghost" onClick={() => setShowAuthModal(true)}>Sign In</button>
-                <button className="lp-btn-primary" onClick={() => setShowAuthModal(true)}>Get Started</button>
+                <button className="lp-btn-primary" onClick={() => setShowAuthModal(true)}>Sign In</button>
               </>
             )}
           </div>
@@ -101,9 +100,6 @@ export default function LandingPage({ onEnter }) {
               Go to Dashboard
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </button>
-            <button className="lp-btn-outline lp-btn-lg" onClick={() => setShowSignUp(true)}>
-              Create Account
-            </button>
           </div>
           <div className="lp-hero-stats">
             <div className="lp-stat"><span className="lp-stat-num">10K+</span><span className="lp-stat-label">Videos Analyzed</span></div>
@@ -122,7 +118,7 @@ export default function LandingPage({ onEnter }) {
             <p className="lp-section-label">Featured Channels</p>
             <h2 className="lp-section-title">See it in action</h2>
             <p className="lp-section-desc">
-              YIP has already analyzed thousands of videos across tech, news, and culture channels.
+              BRANDSAFE has already analyzed thousands of videos across tech, news, and culture channels.
             </p>
           </div>
           <div className="lp-video-grid">
@@ -221,7 +217,7 @@ export default function LandingPage({ onEnter }) {
               <div className="lp-mini-dash">
                 <div className="lp-mini-dash-header">
                   <div className="lp-mini-dot red"/><div className="lp-mini-dot yellow"/><div className="lp-mini-dot green"/>
-                  <span className="lp-mini-dash-title">YIP Dashboard</span>
+                  <span className="lp-mini-dash-title">BRANDSAFE Dashboard</span>
                 </div>
                 <div className="lp-mini-stats">
                   <div className="lp-mini-stat"><div className="lp-mini-stat-val">247</div><div className="lp-mini-stat-lbl">Claims</div></div>
@@ -249,7 +245,7 @@ export default function LandingPage({ onEnter }) {
           <div className="lp-footer-brand">
             <div className="lp-footer-logo">
               <span className="lp-brand-icon">◆</span>
-              <span className="lp-brand-name">YIP</span>
+              <span className="lp-brand-name">BRANDSAFE</span>
             </div>
             <p className="lp-footer-tagline">AI-powered YouTube intelligence.<br/>Built at UT Dallas.</p>
           </div>
@@ -260,22 +256,12 @@ export default function LandingPage({ onEnter }) {
               <a href="#how-it-works">How It Works</a>
               <a href="#" onClick={(e) => { e.preventDefault(); goToDashboard(); }}>Dashboard</a>
             </div>
-            <div className="lp-footer-col">
-              <div className="lp-footer-col-title">Analysis</div>
-              <a href="#">Claims</a>
-              <a href="#">Narratives</a>
-              <a href="#">Sentiment</a>
-            </div>
-            <div className="lp-footer-col">
-              <div className="lp-footer-col-title">Team</div>
-              <a href="#">About</a>
-              <a href="#">Contact</a>
-              <a href="#">UTD CS</a>
-            </div>
+
+
           </div>
         </div>
         <div className="lp-footer-bottom">
-          <span>© {new Date().getFullYear()} YIP · Team 1, UT Dallas. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} BRANDSAFE · Team 1, UT Dallas. All rights reserved.</span>
           <div className="lp-footer-legal">
             <a href="#">Privacy</a>
             <a href="#">Terms</a>
@@ -371,7 +357,7 @@ function LandingAuthModal({ onClose, onSuccess, goToDashboard }) {
         <div className="lp-modal-header">
           <span className="lp-brand-icon" style={{fontSize:"22px"}}>◆</span>
           <h3>{mode === "login" ? "Welcome Back" : "Create Account"}</h3>
-          <p>{mode === "login" ? "Sign in to your YIP account" : "Join the YouTube Intelligence Platform"}</p>
+          <p>{mode === "login" ? "Sign in to your BRANDSAFE account" : "Join BRANDSAFE"}</p>
         </div>
 
         <form className="lp-modal-form" onSubmit={handleSubmit}>
