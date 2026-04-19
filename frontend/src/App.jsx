@@ -112,8 +112,14 @@ export default function App() {
     handleAnalyze(val);
   };
 
+  const handleReset = () => {
+    setResult(null);
+    setError(null);
+    setChannelInput("");
+  };
+
   const renderPage = () => {
-    const shared = { channelInput, setChannelInput, result, loading, error, onAnalyze: handleAnalyze };
+    const shared = { channelInput, setChannelInput, result, loading, error, onAnalyze: handleAnalyze, onReset: handleReset };
     switch (activeSection) {
       case "dashboard":
         return <DashboardPage {...shared} />;
@@ -198,8 +204,7 @@ function Header({ onSearch, loading, onToggleSidebar, user, authLoading, onLogin
         </button>
         <div className="header-brand">
           <span className="brand-icon">◆</span>
-          <span className="brand-text">YIP</span>
-          <span className="brand-sub">YouTube Intelligence Platform</span>
+          <span className="brand-text">BRANDSAFE</span>
         </div>
         <form className="header-search" onSubmit={handleSubmit}>
           <input
@@ -282,7 +287,7 @@ function Sidebar({ activeSection, onNavigate, isOpen, onHome }) {
             <span className="sidebar-icon">🏠</span>
             <span className="sidebar-label">Home</span>
           </button>
-          <div className="sidebar-version">YIP v0.1 · UTD Team 1</div>
+          <div className="sidebar-version">BRANDSAFE v0.1 · UTD Team 1</div>
         </div>
       </aside>
   );
@@ -295,7 +300,7 @@ function Footer() {
   return (
       <footer className="yip-footer">
         <div className="footer-left">
-          <span className="footer-brand">◆ YIP</span>
+          <span className="footer-brand">◆ BRANDSAFE</span>
           <span className="footer-copy">© {new Date().getFullYear()} Team 1 — UT Dallas</span>
         </div>
         <div className="footer-links">
@@ -310,7 +315,7 @@ function Footer() {
 /* ================================================================
    DASHBOARD PAGE
    ================================================================ */
-function DashboardPage({ channelInput, setChannelInput, result, loading, error, onAnalyze }) {
+function DashboardPage({ channelInput, setChannelInput, result, loading, error, onAnalyze, onReset }) {
   const channel = result?.channel;
   const videos = result?.videos || [];
 
@@ -376,6 +381,11 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
   return (
       <div className="page">
         <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+        {result && !loading && (
+          <div className="reset-search-row">
+            <button className="reset-search-btn" onClick={onReset}>← New Search</button>
+          </div>
+        )}
 
         {error && <ErrorBanner message={error} />}
         {loading && <LoadingIndicator />}
@@ -602,7 +612,7 @@ function CreatorSummaryCard({ channelId }) {
 /* ================================================================
    CLAIMS TABLE PAGE
    ================================================================ */
-function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onAnalyze }) {
+function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onAnalyze, onReset }) {
   const videos = result?.videos || [];
   const [sortKey, setSortKey] = useState("id");
   const [sortDir, setSortDir] = useState("asc");
@@ -656,6 +666,11 @@ function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onA
         {result && <div className="page-intro"><h1>Claims Database</h1><p>Query claims by YouTube channel. Results displayed in a sortable table.</p></div>}
 
         <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+        {result && !loading && (
+          <div className="reset-search-row">
+            <button className="reset-search-btn" onClick={onReset}>← New Search</button>
+          </div>
+        )}
 
         {error && <ErrorBanner message={error} />}
         {loading && <LoadingIndicator />}
@@ -686,8 +701,6 @@ function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onA
                         <th>Claim Text</th>
                         <th onClick={() => handleSort("sentiment")}>Sentiment <SortArrow col="sentiment" /></th>
                         <th onClick={() => handleSort("toxicity")}>Toxicity <SortArrow col="toxicity" /></th>
-                        <th onClick={() => handleSort("status")}>Status <SortArrow col="status" /></th>
-                        <th onClick={() => handleSort("created_at")}>Date <SortArrow col="created_at" /></th>
                       </tr>
                       </thead>
                       <tbody>
@@ -701,8 +714,6 @@ function ClaimsPage({ channelInput, setChannelInput, result, loading, error, onA
                               <td className="claim-cell">{row.claim_text}</td>
                               <td><span className={`badge sentiment-${sent.cls}`}>{sent.label}</span></td>
                               <td><span className={`badge toxicity-${tox.cls}`}>{tox.label}</span></td>
-                              <td><span className={`badge status-${row.status.toLowerCase().replace(/\s/g, "-")}`}>{row.status}</span></td>
-                              <td className="date-cell">{formatDate(row.created_at)}</td>
                             </tr>
                         );
                       })}
@@ -747,6 +758,17 @@ function HighlightText({ text, query }) {
         )}
       </>
   );
+}
+
+
+/* ================================================================
+   STRIP MARKDOWN
+   Removes **bold** and *italic* markers that the LLM sometimes
+   writes into narrative_label strings stored in the database.
+   ================================================================ */
+function stripMarkdown(text) {
+  if (!text) return text;
+  return text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1");
 }
 
 /* ================================================================
@@ -825,6 +847,15 @@ function NarrativesPage({ initialQuery = "" }) {
     if (searchInput.trim()) handleNarrativeSearch(searchInput);
   };
 
+  const handleNarrativeReset = () => {
+    if (abortControllerRef.current) abortControllerRef.current.abort();
+    setNarResults(null);
+    setNarError(null);
+    setNarLoading(false);
+    setSearchInput("");
+    setExpandedNar(null);
+  };
+
   const results = narResults?.results || [];
   const searchMethod = narResults?.search_method;
 
@@ -853,6 +884,12 @@ function NarrativesPage({ initialQuery = "" }) {
             {narLoading ? "Searching..." : "Search Narratives"}
           </button>
         </form>
+
+        {narResults && !narLoading && (
+          <div className="reset-search-row">
+            <button className="reset-search-btn" onClick={handleNarrativeReset}>← New Search</button>
+          </div>
+        )}
 
         {narError && <ErrorBanner message={narError} />}
         {narLoading && <LoadingIndicator />}
@@ -889,7 +926,7 @@ function NarrativesPage({ initialQuery = "" }) {
                             <button className="nar-result-toggle" onClick={() => setExpandedNar(isExpanded ? null : i)}>
                               <div className="nar-result-main">
                                 <div className="nar-result-top">
-                                  <h3><HighlightText text={nar.narrative_label || `Narrative #${nar.narrative_id}`} query={searchInput} /></h3>
+                                  <h3><HighlightText text={stripMarkdown(nar.narrative_label) || `Narrative #${nar.narrative_id}`} query={searchInput} /></h3>
                                   <div className="nar-result-badges">
                             <span className="nar-score-badge" style={{ opacity: 0.6 + score * 0.4 }}>
                               {scorePercent}% match
@@ -1000,23 +1037,34 @@ function NarrativesPage({ initialQuery = "" }) {
                 ))}
               </div>
 
-              {/* Static preview teaser */}
+              {/* Static preview teaser — matches real result card structure */}
               <div className="nar-preview-section">
-                <p className="nar-preview-label">What results look like</p>
+                <p className="nar-preview-label">WHAT RESULTS LOOK LIKE</p>
                 <div className="nar-preview-list">
                   {[
-                    { label: "AI is replacing creative jobs", desc: "Multiple creators discuss the impact of generative AI on designers, writers, and artists.", claims: 14, videos: 5, badge: "high", bar: 85 },
-                    { label: "Climate policy hurts the economy", desc: "A recurring narrative linking environmental regulations to job losses and rising energy costs.", claims: 9, videos: 3, badge: "medium", bar: 52 },
+                    { label: "AI is replacing creative jobs", desc: "Multiple creators discuss the impact of generative AI on designers, writers, and artists.", match: 91, claims: 14, videos: 5, sentiment: "positive", sentLabel: "Positive", sentEmoji: "😊", date: "Mar 12, 2026" },
+                    { label: "Climate policy hurts the economy", desc: "A recurring narrative linking environmental regulations to job losses and rising energy costs.", match: 74, claims: 9, videos: 3, sentiment: "mixed", sentLabel: "Mixed", sentEmoji: "😐", date: "Feb 28, 2026" },
                   ].map((item, i) => (
-                    <div key={i} className="nar-preview-card">
-                      <div className="narrative-header-row">
-                        <h3 className="nar-preview-card-title">{item.label}</h3>
-                        <span className={`narrative-badge ${item.badge}`}>{item.badge.charAt(0).toUpperCase() + item.badge.slice(1)}</span>
-                      </div>
-                      <p className="narrative-description">{item.desc}</p>
-                      <p className="narrative-meta">{item.claims} claims · {item.videos} video{item.videos !== 1 ? "s" : ""}</p>
-                      <div className="prominence-bar">
-                        <div className="prominence-fill" style={{ width: `${item.bar}%` }} />
+                    <div key={i} className="nar-result-card">
+                      <div className="nar-result-toggle" style={{ cursor: "default" }}>
+                        <div className="nar-result-main">
+                          <div className="nar-result-top">
+                            <h3>{item.label}</h3>
+                            <div className="nar-result-badges">
+                              <span className="nar-score-badge" style={{ opacity: 0.6 + item.match / 100 * 0.4 }}>{item.match}% match</span>
+                              <span className="nar-claim-badge">{item.claims} claims</span>
+                              <span className="nar-video-badge">{item.videos} videos</span>
+                            </div>
+                          </div>
+                          <p className="nar-result-desc">{item.desc}</p>
+                          <div className="nar-result-meta">
+                            <span className={`sentiment ${item.sentiment}`}>{item.sentEmoji} {item.sentLabel}</span>
+                            <span className="nar-result-date">{item.date}</span>
+                          </div>
+                        </div>
+                        <svg className="sa-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg>
                       </div>
                     </div>
                   ))}
@@ -1033,7 +1081,7 @@ function NarrativesPage({ initialQuery = "" }) {
    ================================================================ */
 const SENTIMENT_COLORS = { positive: "#16a34a", mixed: "#d97706", neutral: "#9ca3af", negative: "#dc2626" };
 
-function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading, error, onAnalyze }) {
+function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading, error, onAnalyze, onReset }) {
   const videos = result?.videos || [];
 
   /* Flatten all claims with video context */
@@ -1171,6 +1219,11 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
         </div>}
 
         <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+        {result && !loading && (
+          <div className="reset-search-row">
+            <button className="reset-search-btn" onClick={onReset}>← New Search</button>
+          </div>
+        )}
 
         {error && <ErrorBanner message={error} />}
         {loading && <LoadingIndicator />}
@@ -1407,7 +1460,7 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
                                   <button className="sa-nar-summary-toggle" onClick={() => setExpandedNarrative(isExpNar ? null : i)}>
                                     <div className="sa-nar-summary-main">
                                       <div className="sa-nar-summary-top">
-                                        <h4>{nar.narrative_label || `Narrative #${nar.id}`}</h4>
+                                        <h4>{stripMarkdown(nar.narrative_label) || `Narrative #${nar.id}`}</h4>
                                         <div className="sa-nar-summary-badges">
                                           <span className={`narrative-badge ${level.toLowerCase()}`}>{level}</span>
                                           <span className="nar-claim-badge">{nar.claimCount} claim{nar.claimCount !== 1 ? "s" : ""}</span>
@@ -1517,7 +1570,7 @@ function SentimentAnalysisPage({ channelInput, setChannelInput, result, loading,
 /* ================================================================
    BRAND SAFETY REPORT PAGE
    ================================================================ */
-function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error, onAnalyze }) {
+function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error, onAnalyze, onReset }) {
   const channel = result?.channel;
   const [report, setReport] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
@@ -1551,6 +1604,11 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
       </div>
 
       <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+      {result && !loading && (
+        <div className="reset-search-row">
+          <button className="reset-search-btn" onClick={onReset}>← New Search</button>
+        </div>
+      )}
 
       {error && <ErrorBanner message={error} />}
       {loading && <LoadingIndicator />}
@@ -1938,58 +1996,206 @@ function HeroSection() {
 }
 
 function ClaimsHeroSection() {
+  const mockClaims = [
+    { id: 1, video: "Best Budget GPUs of 2026", claim: "The RTX 4060 remains the best bang-for-buck GPU you can buy under $300 right now.", sentiment: "positive", sentLabel: "Positive", tox: "low", toxLabel: "Low", status: "Pending", date: "Mar 15, 2026" },
+    { id: 2, video: "Best Budget GPUs of 2026", claim: "AMD drivers have improved massively but Nvidia still has the edge in ray tracing performance.", sentiment: "mixed", sentLabel: "Mixed", tox: "low", toxLabel: "Low", status: "Pending", date: "Mar 15, 2026" },
+    { id: 3, video: "Is PCIe 5.0 Worth It in 2026?", claim: "PCIe 5.0 SSDs offer real-world gains only for professional workloads — gamers will not notice a difference.", sentiment: "mixed", sentLabel: "Mixed", tox: "low", toxLabel: "Low", status: "Under Review", date: "Feb 4, 2026" },
+  ];
   return (
-      <div className="hero-info">
-        <p className="powered-text">AI-powered extraction of factual statements, opinions, and risk signals</p>
-        <div className="hero-diamond">⚠</div>
-        <h2 className="hero-title">Claims Database</h2>
-        <p className="hero-subtext">Enter a YouTube channel name to surface every claim made across its videos — sortable by sentiment, toxicity, and date.</p>
-        <div className="features-grid">
-          <div className="feature-card">
-            <div className="feature-icon warning">📋</div>
-            <h3>Factual Claims</h3>
-            <p>Extract specific statements and assertions made across all videos</p>
-          </div>
-          <div className="feature-card">
-            <div className="feature-icon trend">💬</div>
-            <h3>Opinion Detection</h3>
-            <p>Distinguish subjective opinions from objective claims automatically</p>
-          </div>
-          <div className="feature-card">
-            <div className="feature-icon chart">☣</div>
-            <h3>Toxicity Scoring</h3>
-            <p>Flag high-risk content with per-claim toxicity and sentiment scores</p>
-          </div>
+    <div className="hero-info">
+      <p className="powered-text">AI-powered extraction of factual statements, opinions, and risk signals</p>
+      <div className="hero-diamond">⚠</div>
+      <h2 className="hero-title">Claims Database</h2>
+      <p className="hero-subtext">Enter a YouTube channel name to surface every claim made across its videos — sortable by sentiment, toxicity, and date.</p>
+      <div className="features-grid">
+        <div className="feature-card">
+          <div className="feature-icon warning">📋</div>
+          <h3>Factual Claims</h3>
+          <p>Extract specific statements and assertions made across all videos</p>
+        </div>
+        <div className="feature-card">
+          <div className="feature-icon trend">💬</div>
+          <h3>Opinion Detection</h3>
+          <p>Distinguish subjective opinions from objective claims automatically</p>
+        </div>
+        <div className="feature-card">
+          <div className="feature-icon chart">☣</div>
+          <h3>Toxicity Scoring</h3>
+          <p>Flag high-risk content with per-claim toxicity and sentiment scores</p>
         </div>
       </div>
+
+      {/* Mock result preview */}
+      <div className="nar-preview-section">
+        <p className="nar-preview-label">WHAT RESULTS LOOK LIKE</p>
+        <div className="mock-channel-card">
+          <div className="mock-avatar">T</div>
+          <div>
+            <div className="mock-channel-name">TechyExpert</div>
+            <div className="mock-channel-sub">2.4M subscribers</div>
+          </div>
+        </div>
+        <div className="mock-table-wrapper">
+          <table className="claims-table">
+            <thead>
+              <tr>
+                <th>CLAIM ID</th>
+                <th>VIDEO</th>
+                <th>CLAIM TEXT</th>
+                <th>SENTIMENT</th>
+                <th>TOXICITY</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mockClaims.map(row => (
+                <tr key={row.id}>
+                  <td className="mono-cell">#{row.id}</td>
+                  <td className="truncate-cell">{row.video}</td>
+                  <td className="claim-cell">{row.claim}</td>
+                  <td><span className={`badge sentiment-${row.sentiment}`}>{row.sentLabel}</span></td>
+                  <td><span className={`badge toxicity-${row.tox}`}>{row.toxLabel}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   );
 }
 
 function SentimentHeroSection() {
+  const mockTopClaims = [
+    { rank: 1, text: "DDR5 RAM is now the obvious choice for any new build.", count: 3, sentiment: "positive", sentLabel: "Positive", sentEmoji: "😊", narrative: "Memory Technology Shifts in PC Building" },
+    { rank: 2, text: "The new Noctua cooler is overkill for most builds, but nothing else comes close in silence.", count: 2, sentiment: "neutral", sentLabel: "Neutral", sentEmoji: "😶", narrative: "PC Cooling Value Proposition" },
+  ];
   return (
-      <div className="hero-info">
-        <p className="powered-text">Deep audience analysis across comments, claims, and narrative arcs</p>
-        <div className="hero-diamond">🎯</div>
-        <h2 className="hero-title">Video Claims & Sentiment Analysis</h2>
-        <p className="hero-subtext">Enter a YouTube channel name to analyze how audiences respond — claim by claim, video by video.</p>
-        <div className="features-grid">
-          <div className="feature-card">
-            <div className="feature-icon warning">💬</div>
-            <h3>Comment Sentiment</h3>
-            <p>LLM-scored audience reactions across top comments per video</p>
-          </div>
-          <div className="feature-card">
-            <div className="feature-icon trend">📊</div>
-            <h3>Per-Video Aggregates</h3>
-            <p>Rolled-up positive, neutral, and negative scores for every video</p>
-          </div>
-          <div className="feature-card">
-            <div className="feature-icon chart">📈</div>
-            <h3>Narrative Tracking</h3>
-            <p>See how claims cluster into narratives and develop over time</p>
-          </div>
+    <div className="hero-info">
+      <p className="powered-text">Deep audience analysis across comments, claims, and narrative arcs</p>
+      <div className="hero-diamond">🎯</div>
+      <h2 className="hero-title">Video Claims & Sentiment Analysis</h2>
+      <p className="hero-subtext">Enter a YouTube channel name to analyze how audiences respond — claim by claim, video by video.</p>
+      <div className="features-grid">
+        <div className="feature-card">
+          <div className="feature-icon warning">💬</div>
+          <h3>Comment Sentiment</h3>
+          <p>LLM-scored audience reactions across top comments per video</p>
+        </div>
+        <div className="feature-card">
+          <div className="feature-icon trend">📊</div>
+          <h3>Per-Video Aggregates</h3>
+          <p>Rolled-up positive, neutral, and negative scores for every video</p>
+        </div>
+        <div className="feature-card">
+          <div className="feature-icon chart">📈</div>
+          <h3>Narrative Tracking</h3>
+          <p>See how claims cluster into narratives and develop over time</p>
         </div>
       </div>
+
+      {/* Mock result preview */}
+      <div className="nar-preview-section">
+        <p className="nar-preview-label">WHAT RESULTS LOOK LIKE</p>
+
+        {/* Mock channel card */}
+        <div className="mock-channel-card">
+          <div className="mock-avatar">T</div>
+          <div>
+            <div className="mock-channel-name">TechyExpert</div>
+            <div className="mock-channel-sub">2.4M subscribers · 8 videos analyzed</div>
+          </div>
+        </div>
+
+        {/* Sentiment distribution + claims overview side-by-side */}
+        <div className="mock-sent-row">
+          <div className="mock-sent-dist-card sa-card sa-pie-card" style={{marginBottom:0}}>
+            <h3>Sentiment Distribution</h3>
+            <p className="sa-card-sub">Overall sentiment across 42 claims</p>
+            <div className="sa-pie-wrap">
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie
+                    data={[
+                      { name: "Positive", value: 25, color: "#16a34a" },
+                      { name: "Mixed",    value: 4,  color: "#d97706" },
+                      { name: "Neutral",  value: 8,  color: "#6b7280" },
+                      { name: "Negative", value: 5,  color: "#dc2626" },
+                    ]}
+                    cx="50%" cy="50%"
+                    innerRadius={55} outerRadius={90}
+                    paddingAngle={3} dataKey="value"
+                  >
+                    {[
+                      { name: "Positive", value: 25, color: "#16a34a" },
+                      { name: "Mixed",    value: 4,  color: "#d97706" },
+                      { name: "Neutral",  value: 8,  color: "#6b7280" },
+                      { name: "Negative", value: 5,  color: "#dc2626" },
+                    ].map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                  </Pie>
+                  <Tooltip formatter={(val, name) => [`${val} claims`, name]} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="sa-pie-legend">
+                {[
+                  { name: "Positive", value: 25, color: "#16a34a" },
+                  { name: "Mixed",    value: 4,  color: "#d97706" },
+                  { name: "Neutral",  value: 8,  color: "#6b7280" },
+                  { name: "Negative", value: 5,  color: "#dc2626" },
+                ].map(d => (
+                  <div key={d.name} className="sa-legend-item">
+                    <span className="sa-legend-dot" style={{ background: d.color }} />
+                    <span>{d.name}</span>
+                    <strong>{d.value}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="mock-claims-overview-card sa-card" style={{marginBottom:0}}>
+            <h3>Claims Overview</h3>
+            <p className="sa-card-sub">Key metrics from analyzed content</p>
+            <div className="mock-overview-grid">
+              {[["42","TOTAL CLAIMS"],["38","UNIQUE CLAIMS"],["6","NARRATIVES"],["8","VIDEOS"],["250","COMMENTS"],["1","🚩 FLAGGED VIDEOS"]].map(([val,lbl]) => (
+                <div key={lbl} className="mock-overview-cell">
+                  <div className="mock-overview-val">{val}</div>
+                  <div className="mock-overview-lbl">{lbl}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Most discussed claims */}
+        <div className="mock-top-claims-card">
+          <div className="mock-top-claims-header">
+            <div>
+              <div className="mock-sent-dist-title">Most Discussed Claims</div>
+              <div className="mock-sent-dist-sub">Claims ranked by frequency across videos</div>
+            </div>
+            <div style={{textAlign:"right"}}>
+              <div style={{fontSize:"1.5rem",fontWeight:800,color:"var(--text)"}}>38</div>
+              <div style={{fontSize:"0.72rem",color:"var(--text-3)"}}>Unique Claims</div>
+            </div>
+          </div>
+          {mockTopClaims.map(row => (
+            <div key={row.rank} className="mock-claim-row">
+              <div className={`mock-claim-rank${row.rank === 1 ? " active" : ""}`}>#{row.rank}</div>
+              <div className="mock-claim-body">
+                <div className="mock-claim-text">"{row.text}"</div>
+                <div className="mock-claim-meta">
+                  <span className="mock-mention-tag">{row.count}× mentioned</span>
+                  <span className={`sentiment ${row.sentiment}`}>{row.sentEmoji} {row.sentLabel}</span>
+                  <span className="narrative-tag">{row.narrative}</span>
+                </div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{flexShrink:0,opacity:0.4}}>
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -2013,7 +2219,7 @@ function ClaimItem({ claim }) {
         </div>
         {claim.narratives && claim.narratives.length > 0 && (
             <div className="claim-narrative-tags">
-              {claim.narratives.map((n) => <span key={n.id} className="narrative-tag">{n.narrative_label}</span>)}
+              {claim.narratives.map((n) => <span key={n.id} className="narrative-tag">{stripMarkdown(n.narrative_label)}</span>)}
             </div>
         )}
       </div>
@@ -2026,7 +2232,7 @@ function NarrativeItem({ narrative }) {
   return (
       <div className="narrative-item">
         <div className="narrative-header-row">
-          <h4>{narrative.narrative_label}</h4>
+          <h4>{stripMarkdown(narrative.narrative_label)}</h4>
           <div className={`narrative-badge ${level.toLowerCase()}`}>{level}</div>
         </div>
         <p className="narrative-description">{narrative.description || "No description available."}</p>
@@ -2288,7 +2494,7 @@ function AuthModal({ onClose, onSuccess }) {
           <div className="auth-modal-header">
             <span className="auth-modal-icon">◆</span>
             <h2>{mode === "login" ? "Welcome Back" : "Create Account"}</h2>
-            <p>{mode === "login" ? "Sign in to your YIP account" : "Join the YouTube Intelligence Platform"}</p>
+            <p>{mode === "login" ? "Sign in to your BRANDSAFE account" : "Join the YouTube Intelligence Platform"}</p>
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit}>

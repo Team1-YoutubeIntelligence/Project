@@ -1327,6 +1327,17 @@ input  { font-family: var(--font); color: var(--text); }
   opacity: 0.85;
   pointer-events: none;
   user-select: none;
+  text-align: left; /* override hero-info center */
+}
+
+/* Inside the preview section reset the hero-info centering utilities */
+.nar-preview-section .mock-channel-card,
+.nar-preview-section .mock-sent-row,
+.nar-preview-section .mock-table-wrapper,
+.nar-preview-section .mock-top-claims-card {
+  margin-left: 0;
+  margin-right: 0;
+  text-align: left;
 }
 
 .nar-preview-label {
@@ -1343,8 +1354,7 @@ input  { font-family: var(--font); color: var(--text); }
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 720px;
-  margin: 0 auto;
+  max-width: 100%;
 }
 
 .nar-preview-card {
@@ -2755,4 +2765,172 @@ input  { font-family: var(--font); color: var(--text); }
   .bs-metrics-grid { grid-template-columns: 1fr 1fr; }
   .bs-suit-grid { grid-template-columns: 1fr; }
   .bs-nar-risk-right { display: none; }
+}
+/* ── New Search / Reset button ──────────────────────────────────── */
+.reset-search-row {
+  display: flex;
+  align-items: center;
+  margin: 8px 0 4px 0;
+}
+
+.reset-search-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--text-2, #6b7280);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.reset-search-btn:hover {
+  background: var(--surface, #f3f4f6);
+  color: var(--text-1, #111827);
+  border-color: var(--text-3, #9ca3af);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   MOCK PREVIEW COMPONENTS  (Claims + Sentiment hero sections)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Shared mock channel card */
+.mock-channel-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface-2, #1e293b);
+  border: 1px solid var(--border, #334155);
+  border-radius: var(--r-lg, 12px);
+  padding: 14px 18px;
+  margin-bottom: 16px;
+}
+.mock-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent, #6366f1);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.mock-channel-name { font-size: 0.95rem; font-weight: 600; color: var(--text); }
+.mock-channel-sub  { font-size: 0.78rem; color: var(--text-3); margin-top: 2px; }
+
+/* Wrapper that constrains mock table width to avoid overflow */
+.mock-table-wrapper {
+  overflow-x: auto;
+  border-radius: var(--r-lg, 12px);
+  border: 1px solid var(--border, #334155);
+}
+.mock-table-wrapper .claims-table {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+/* ── Sentiment hero mock layout ────────────────────────────────── */
+.mock-sent-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+@media (max-width: 700px) { .mock-sent-row { grid-template-columns: 1fr; } }
+
+.mock-claims-overview-card,
+.mock-top-claims-card {
+  background: var(--surface-2, #1e293b);
+  border: 1px solid var(--border, #334155);
+  border-radius: var(--r-lg, 12px);
+  padding: 16px 18px;
+}
+.mock-top-claims-card { margin-top: 0; }
+
+
+
+/* Donut */
+
+
+/* Claims overview grid */
+.mock-overview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mock-overview-cell {
+  background: var(--bg, #0f172a);
+  border-radius: var(--r-md, 8px);
+  padding: 10px 12px;
+  text-align: center;
+}
+.mock-overview-val {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+}
+.mock-overview-lbl {
+  font-size: 0.66rem;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 3px;
+}
+
+/* Most discussed claims rows */
+.mock-top-claims-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border, #334155);
+}
+.mock-claim-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #334155);
+}
+.mock-claim-row:last-child { border-bottom: none; padding-bottom: 0; }
+.mock-claim-rank {
+  min-width: 28px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-3);
+  padding-top: 2px;
+}
+.mock-claim-rank.active { color: var(--accent); }
+.mock-claim-body { flex: 1; min-width: 0; }
+.mock-claim-text {
+  font-size: 0.87rem;
+  color: var(--text);
+  font-style: italic;
+  margin-bottom: 6px;
+  line-height: 1.45;
+}
+.mock-claim-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.mock-mention-tag {
+  font-size: 0.73rem;
+  background: var(--bg, #0f172a);
+  border: 1px solid var(--border, #334155);
+  border-radius: 20px;
+  padding: 2px 9px;
+  color: var(--text-3);
 }

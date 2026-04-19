@@ -177,10 +177,12 @@
 /* ── Response area ── */
 .aip-response-area {
   flex: 1;
-  padding: 24px 28px 16px;
+  padding: 24px 28px 32px;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
   overflow-y: auto;
+  scroll-behavior: smooth;
   min-height: 0; /* Allow proper flex behavior */
 }
 
@@ -338,7 +340,7 @@
 
 /* ── Response card ── */
 .aip-response-card {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .aip-response-query {
@@ -829,4 +831,28 @@
   }
   .aip-examples-grid { grid-template-columns: 1fr; }
   .aip-response-area { padding: 16px; }
+}
+
+/* ── New Search button inside response query bar ─────────────────── */
+.aip-new-search-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--text-2, #6b7280);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+
+.aip-new-search-btn:hover {
+  background: var(--surface, #f3f4f6);
+  color: var(--text-1, #111827);
+  border-color: var(--text-3, #9ca3af);
 }

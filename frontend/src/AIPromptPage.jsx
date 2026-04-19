@@ -14,21 +14,25 @@ const LOADING_PHASES = [
 ];
 
 const EXAMPLE_PROMPTS = [
-  "Would a tech hardware brand be a good fit for a creator focused on AI and software reviews?",
-  "Compare the stances of two gaming creators on PC vs console debates.",
-  "What brand safety risks exist for a children's toy company sponsoring a commentary channel?",
-  "Which creators in the database discuss climate change most positively?",
+  "What does Marques Brownlee think of Nothing phones?",
+  "What does Linus Tech Tips think about the 9800 X3Ds in relation to the 9850X3D?",
+  "What are common narratives across The Prime Time's channel?",
+  "Is Second Thought's tone more often negative or positive?",
 ];
 
 const STORAGE_KEY = "yip-ai-chat-history";
 const MAX_HISTORY_ITEMS = 50;
 
 /* ================================================================
-   LOCAL STORAGE HELPERS
+   SESSION STORAGE HELPERS
+   Chat history lives in sessionStorage so it clears automatically
+   when the browser tab or window is closed.
    ================================================================ */
 function loadChatHistory() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    // Clear any history that was previously persisted in localStorage
+    localStorage.removeItem(STORAGE_KEY);
+    const stored = sessionStorage.getItem(STORAGE_KEY);
     return stored ? JSON.parse(stored) : [];
   } catch {
     return [];
@@ -39,9 +43,9 @@ function saveChatHistory(history) {
   try {
     // Keep only the most recent items
     const trimmed = history.slice(0, MAX_HISTORY_ITEMS);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
   } catch {
-    // localStorage might be full or disabled
+    // sessionStorage might be full or disabled
   }
 }
 
@@ -457,6 +461,11 @@ export default function AIPromptPage({ onGoToNarratives, onGoToChannel }) {
               <div className="aip-response-query">
                 <span className="aip-response-query-icon">◎</span>
                 <span className="aip-response-query-text">{activeQuery}</span>
+                {!isStreaming && (
+                  <button className="aip-new-search-btn" onClick={handleNewChat} title="Start a new search">
+                    ← New Search
+                  </button>
+                )}
               </div>
               <StructuredResponse
                 data={parsedData}
