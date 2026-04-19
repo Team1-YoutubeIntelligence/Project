@@ -1,4 +1,8 @@
-# Python
+# ============================================================================
+# BRANDSAFE .gitignore
+# ============================================================================
+
+# ── Python ──
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -8,37 +12,42 @@ build/
 venv/
 env/
 .venv312/
-backend/app/databases/chroma_db/
+venv-invoke/
 
-# Node
+# ── Node ──
 node_modules/
 frontend/dist/
 
-# Database
+# ── Database (CRITICAL — never track database files) ──
+# These files persist on the server and must NEVER be committed.
+# If accidentally tracked, remove with: git rm --cached <file>
 *.db
-backend/app/databases/chroma_db/
+*.sqlite
+*.sqlite3
+backend/app/databases/yip.db
 backend/app/databases/yip_test.db
+backend/app/databases/chroma_db/
 
-
-# Transcripts
+# ── Transcripts (generated on server) ──
 *.transcript
 
-# Environment
+# ── Environment (contains API keys) ──
 .env
 .env.local
 .env.production
-venv-invoke/
+.env.development
 
-# IDE
+# ── IDE ──
 .vscode/
 .idea/
 *.swp
 *.swo
+*.iml
 
-# OS
+# ── OS ──
 .DS_Store
 Thumbs.db
 
-# Logs
+# ── Logs ──
 *.log
 logs/
