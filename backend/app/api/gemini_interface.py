@@ -1,7 +1,7 @@
 import os
 import json
 from google import genai
-from backend.Config import GEMINI_API
+from Config import GEMINI_API
 from google.genai import errors, types
 
 

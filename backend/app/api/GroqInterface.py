@@ -26,7 +26,7 @@ class GroqInterface:
             )
 
         self.current_key_index = 0
-        self.clients = {i: Groq(api_key=key) for i, key in enumerate(self.keys)}
+        self.clients = {i: Groq(api_key=key, max_retries=0) for i, key in enumerate(self.keys)}
         self.model = "openai/gpt-oss-20b"
         self.max_completion_tokens = 4096  # Increased from 2048 to avoid truncation
         self._exhausted_keys = set()  # keys that hit 429 this session

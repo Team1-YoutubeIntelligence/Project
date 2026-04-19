@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 import sqlite3
 import logging
 
-from backend.Config import COLLECTION_LOG_FILE_NAME
+from Config import COLLECTION_LOG_FILE_NAME
 
 from .services import ChannelService
 from .services import VideosService

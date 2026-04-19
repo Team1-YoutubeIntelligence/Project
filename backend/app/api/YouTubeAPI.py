@@ -1,6 +1,6 @@
-from backend.app.api.MetadataGetter import MetadataGetter
-from backend.app.api.TranscriptGetter import TranscriptGetter
-from backend.Config import YOUTUBE_API
+from app.api.MetadataGetter import MetadataGetter
+from app.api.TranscriptGetter import TranscriptGetter
+from Config import YOUTUBE_API
 
 class YouTubeAPI:
 

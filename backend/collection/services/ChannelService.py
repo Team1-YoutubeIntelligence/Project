@@ -3,7 +3,7 @@
 
 import os
 
-import backend.app.api.YouTubeAPI as YouTubeAPI
+import app.api.YouTubeAPI as YouTubeAPI
 import sqlite3
 import logging
 
