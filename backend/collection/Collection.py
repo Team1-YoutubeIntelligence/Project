@@ -6,6 +6,7 @@ import sqlite3
 import logging
 
 from Config import COLLECTION_LOG_FILE_NAME
+from .job_control import raise_if_cancelled
 
 from .services import ChannelService
 from .services import VideosService
@@ -31,10 +32,15 @@ class Collection:
 
     def update_data(recent_video_fetch_limit:int) -> None:
         logging.info("Starting data update...")
+        raise_if_cancelled()
         ChannelService.update_database_with_new_channels()
+        raise_if_cancelled()
         VideosService.fetch_new_videos(recent_video_fetch_limit)
+        raise_if_cancelled()
         _run_claim_extraction()
+        raise_if_cancelled()
         NarrativeService.extract_narratives_from_transcripts_with_no_narratives()
+        raise_if_cancelled()
         _run_comment_collection()
         logging.info("Data update complete.")
 
@@ -57,27 +63,33 @@ class Collection:
 
     def collect_claims_only() -> None:
         logging.info("Starting claims-only data collection...")
+        raise_if_cancelled()
         _run_claim_extraction()
         logging.info("Claims-only data collection complete.")
 
     def collect_narratives_only() -> None:
         logging.info("Starting narrative-only data collection...")
+        raise_if_cancelled()
         NarrativeService.extract_narratives_from_transcripts_with_no_narratives()
         logging.info("Narrative-only data collection complete.")
 
     def collect_comments_only() -> None:
         logging.info("Starting comments-only collection...")
+        raise_if_cancelled()
         _run_comment_collection()
         logging.info("Comments-only collection complete.")
 
     def backfill_comments(batch_limit: int = 0) -> None:
         logging.info("Starting comment backfill...")
+        raise_if_cancelled()
         _run_comment_backfill(batch_limit)
         logging.info("Comment backfill complete.")
 
     def analyze_comment_sentiment(batch_limit: int = 0) -> None:
         logging.info("Starting comment sentiment analysis...")
+        raise_if_cancelled()
         _run_comment_sentiment()
+        raise_if_cancelled()
         _run_sentiment_aggregates()
         logging.info("Comment sentiment analysis complete.")
 

@@ -27,3 +27,11 @@ for i in range(1, 7):
 # If no numbered keys, use the single key
 if not GROQ_API_KEYS and GROQ_API:
     GROQ_API_KEYS.append(GROQ_API)
+
+# Groq TPM (tokens per minute) limit - default 8000
+# Set GROQ_TPM_LIMIT environment variable to override
+_tpm_env = getenv("GROQ_TPM_LIMIT", "8000")
+try:
+    GROQ_TPM_LIMIT = int(_tpm_env)
+except ValueError:
+    GROQ_TPM_LIMIT = 8000

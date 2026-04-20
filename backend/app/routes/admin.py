@@ -4,12 +4,90 @@ All routes are protected and require authentication.
 """
 import os
 import logging
+import threading
+from datetime import datetime
 from flask import Blueprint, jsonify, request
 
 from app.database import get_db
 from app.routes.auth import require_auth
+from collection.job_control import (
+    CollectionCancelledError,
+    clear_cancel_request,
+    request_cancel,
+)
 
 logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Collection Job State (in-process tracking)
+# ---------------------------------------------------------------------------
+class CollectionJobState:
+    """Thread-safe state manager for data collection jobs."""
+    
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._job = None  # { type, status, started_at, started_by, error, thread }
+    
+    def start_job(self, job_type: str, started_by: str) -> bool:
+        """
+        Attempt to start a new collection job.
+        Returns True if started, False if another job is running.
+        """
+        with self._lock:
+            if self._job and self._job.get("status") == "running":
+                return False
+            self._job = {
+                "type": job_type,
+                "status": "running",
+                "started_at": datetime.utcnow().isoformat() + "Z",
+                "started_by": started_by,
+                "error": None,
+                "cancel_requested": False,
+                "cancelled_by": None,
+                "thread": None,
+            }
+            return True
+    
+    def complete_job(self, error: str = None, cancelled: bool = False):
+        """Mark the current job as completed (or failed)."""
+        with self._lock:
+            if self._job:
+                if cancelled:
+                    self._job["status"] = "cancelled"
+                else:
+                    self._job["status"] = "failed" if error else "completed"
+                self._job["completed_at"] = datetime.utcnow().isoformat() + "Z"
+                self._job["error"] = error
+                self._job["thread"] = None
+
+    def request_cancel(self, cancelled_by: str) -> bool:
+        """Request cancellation for the current running job."""
+        with self._lock:
+            if not self._job or self._job.get("status") != "running":
+                return False
+            self._job["cancel_requested"] = True
+            self._job["cancelled_by"] = cancelled_by
+            return True
+    
+    def get_status(self) -> dict:
+        """Get current job status (thread-safe copy)."""
+        with self._lock:
+            if not self._job:
+                return {"status": "idle", "job": None}
+            # Return a copy without the thread object
+            job_copy = {k: v for k, v in self._job.items() if k != "thread"}
+            return {"status": self._job["status"], "job": job_copy}
+    
+    def set_thread(self, thread: threading.Thread):
+        """Store the thread reference for the current job."""
+        with self._lock:
+            if self._job:
+                self._job["thread"] = thread
+
+
+# Global singleton for collection job state
+_collection_state = CollectionJobState()
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -467,3 +545,149 @@ def get_admin_stats(user_id, username):
         return jsonify({"error": "Failed to fetch admin stats", "detail": str(e)}), 500
     finally:
         conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Collection Control Endpoints
+# ---------------------------------------------------------------------------
+
+# Valid collection job types
+COLLECTION_JOB_TYPES = {
+    "full": "Full data collection (channels, videos, claims, narratives, comments)",
+    "claims": "Extract claims from unprocessed transcripts",
+    "narratives": "Extract narratives from unprocessed videos",
+    "comments": "Fetch comments for videos without them",
+    "analyze_comments": "Run sentiment analysis on pending comments",
+}
+
+
+def _run_collection_in_thread(job_type: str, limit: int = 1):
+    """
+    Execute the collection job in a background thread.
+    This function is meant to be run via threading.Thread.
+    """
+    import sys
+    import os
+    
+    # Add backend directory to path for imports
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    if backend_dir not in sys.path:
+        sys.path.insert(0, backend_dir)
+    
+    try:
+        clear_cancel_request()
+        from collection.Collection import Collection
+        
+        logger.info(f"Starting collection job: {job_type}")
+        
+        if job_type == "full":
+            Collection.update_data(recent_video_fetch_limit=limit)
+        elif job_type == "claims":
+            Collection.collect_claims_only()
+        elif job_type == "narratives":
+            Collection.collect_narratives_only()
+        elif job_type == "comments":
+            Collection.collect_comments_only()
+        elif job_type == "analyze_comments":
+            Collection.analyze_comment_sentiment()
+        else:
+            raise ValueError(f"Unknown job type: {job_type}")
+        
+        logger.info(f"Collection job completed: {job_type}")
+        _collection_state.complete_job()
+
+    except CollectionCancelledError as e:
+        logger.info(f"Collection job cancelled: {job_type}")
+        _collection_state.complete_job(error=str(e), cancelled=True)
+        
+    except Exception as e:
+        logger.exception(f"Collection job failed: {job_type}")
+        _collection_state.complete_job(error=str(e))
+
+
+@admin_bp.post("/api/admin/collection/start")
+@require_auth
+def start_collection_job(user_id, username):
+    """
+    POST /api/admin/collection/start
+    Start a data collection job. Only one job can run at a time.
+    
+    Body JSON:
+        - type: "full" | "claims" | "narratives" | "comments" | "analyze_comments"
+        - limit: (optional) video limit for full collection (default 1)
+    """
+    data = request.get_json() or {}
+    job_type = data.get("type", "").strip().lower()
+    limit = data.get("limit", 1)
+    
+    # Validate job type
+    if job_type not in COLLECTION_JOB_TYPES:
+        return jsonify({
+            "error": "Invalid job type",
+            "valid_types": list(COLLECTION_JOB_TYPES.keys()),
+            "descriptions": COLLECTION_JOB_TYPES,
+        }), 400
+    
+    # Validate limit
+    try:
+        limit = max(1, int(limit))
+    except (ValueError, TypeError):
+        limit = 1
+    
+    # Try to start the job
+    if not _collection_state.start_job(job_type, username):
+        current = _collection_state.get_status()
+        return jsonify({
+            "error": "A collection job is already running",
+            "current_job": current.get("job"),
+        }), 409  # Conflict
+    
+    # Start collection in a background thread
+    thread = threading.Thread(
+        target=_run_collection_in_thread,
+        args=(job_type, limit),
+        daemon=True,
+        name=f"collection-{job_type}",
+    )
+    _collection_state.set_thread(thread)
+    thread.start()
+    
+    logger.info(f"Collection job '{job_type}' started by user '{username}'")
+    
+    return jsonify({
+        "message": f"Collection job '{job_type}' started",
+        "job": _collection_state.get_status().get("job"),
+    }), 202  # Accepted
+
+
+@admin_bp.get("/api/admin/collection/status")
+@require_auth
+def get_collection_status(user_id, username):
+    """
+    GET /api/admin/collection/status
+    Returns the current collection job status.
+    """
+    status = _collection_state.get_status()
+    return jsonify(status), 200
+
+
+@admin_bp.post("/api/admin/collection/cancel")
+@require_auth
+def cancel_collection_job(user_id, username):
+    """
+    POST /api/admin/collection/cancel
+    Request cancellation for the current running collection job.
+    """
+    if not _collection_state.request_cancel(username):
+        current = _collection_state.get_status()
+        return jsonify({
+            "error": "No running collection job to cancel",
+            "current_job": current.get("job"),
+        }), 409
+
+    request_cancel()
+    logger.info(f"Collection cancellation requested by user '{username}'")
+    return jsonify({
+        "message": "Cancellation requested",
+        "job": _collection_state.get_status().get("job"),
+    }), 202

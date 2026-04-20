@@ -6,6 +6,7 @@ import os
 import app.api.YouTubeAPI as YouTubeAPI
 import sqlite3
 import logging
+from collection.job_control import raise_if_cancelled
 
 
 PATH_TO_CREATOR_TEST_LIST = os.path.join(os.path.dirname(__file__), '..', 'creator_test_list.txt')
@@ -27,6 +28,7 @@ def update_database_with_new_channels() -> None:
     youtube_api = YouTubeAPI.YouTubeAPI()
 
     for creator_id in creator_ids:
+        raise_if_cancelled()
         if not creator_id:
             continue
 

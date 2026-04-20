@@ -62,13 +62,18 @@ class GroqInterface:
         self._exhausted_keys.clear()
         logger.info(f"  Reset key rotation — {len(self.keys)} keys available.")
 
-    def send_prompt(self, prompt: str) -> str:
+    def send_prompt(self, prompt: str, return_usage: bool = False) -> str | tuple[str, dict]:
         """
         Send a prompt to Groq. On 429, automatically rotates to the next key
         and retries. Tries each key once before giving up.
         
+        Args:
+            prompt: The prompt text to send.
+            return_usage: If True, return (content, usage_dict) with actual token counts.
+        
         Returns:
-            str: The response content, or raises RuntimeError on failure.
+            str: The response content (if return_usage=False)
+            tuple[str, dict]: (content, {"prompt_tokens": int, "completion_tokens": int, "total_tokens": int})
             
         Raises:
             RuntimeError: On API errors or if response was truncated due to token limit.
@@ -93,7 +98,18 @@ class GroqInterface:
                     logger.warning(f"Response truncated due to max_tokens limit on {self._active_key_label}")
                     raise RuntimeError("Response truncated: max_tokens limit reached. Response incomplete.")
                 
-                return choice.message.content
+                content = choice.message.content
+                
+                if return_usage:
+                    usage = response.usage
+                    usage_dict = {
+                        "prompt_tokens": getattr(usage, 'prompt_tokens', 0),
+                        "completion_tokens": getattr(usage, 'completion_tokens', 0),
+                        "total_tokens": getattr(usage, 'total_tokens', 0),
+                    }
+                    return content, usage_dict
+                
+                return content
 
             except Exception as e:
                 error_str = str(e)

@@ -11,6 +11,9 @@ import {
   getAdminRecentClaims,
   getAdminCollectionLogs,
   getAdminStats,
+  startCollectionJob,
+  cancelCollectionJob,
+  getCollectionStatus,
 } from "./services/api";
 
 /* ================================================================
@@ -114,6 +117,7 @@ function AdminDashboard({ user, onLogout }) {
   const [recentClaims, setRecentClaims] = useState([]);
   const [collectionLogs, setCollectionLogs] = useState([]);
   const [stats, setStats] = useState(null);
+  const [collectionStatus, setCollectionStatus] = useState({ status: "idle", job: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastRefresh, setLastRefresh] = useState(new Date());
@@ -136,6 +140,7 @@ function AdminDashboard({ user, onLogout }) {
         recentClaimsRes,
         logsRes,
         statsRes,
+        collectionStatusRes,
       ] = await Promise.all([
         getAdminPipelineStatus().catch(e => ({ error: e.message })),
         getAdminPendingClaims(50).catch(e => ({ error: e.message })),
@@ -143,6 +148,7 @@ function AdminDashboard({ user, onLogout }) {
         getAdminRecentClaims(20).catch(e => ({ error: e.message })),
         getAdminCollectionLogs(100).catch(e => ({ error: e.message })),
         getAdminStats().catch(e => ({ error: e.message })),
+        getCollectionStatus().catch(e => ({ error: e.message, status: "idle", job: null })),
       ]);
       
       if (pipelineRes.pipeline) setPipelineStatus(pipelineRes.pipeline);
@@ -151,6 +157,7 @@ function AdminDashboard({ user, onLogout }) {
       if (recentClaimsRes.claims) setRecentClaims(recentClaimsRes.claims);
       if (logsRes.logs) setCollectionLogs(logsRes.logs);
       if (!statsRes.error) setStats(statsRes);
+      if (!collectionStatusRes.error) setCollectionStatus(collectionStatusRes);
       
       setLastRefresh(new Date());
     } catch (err) {
@@ -305,7 +312,13 @@ function AdminDashboard({ user, onLogout }) {
             loading={loading}
           />
         )}
-        {activeTab === "services" && <ServicesTab stats={stats} />}
+        {activeTab === "services" && (
+          <ServicesTab 
+            stats={stats} 
+            collectionStatus={collectionStatus}
+            onRefresh={fetchAllData}
+          />
+        )}
       </main>
     </div>
   );
@@ -861,7 +874,60 @@ function LogsTab({ logs, loading }) {
 /* ================================================================
    SERVICES TAB
    ================================================================ */
-function ServicesTab({ stats }) {
+function ServicesTab({ stats, collectionStatus, onRefresh }) {
+  const [startingJob, setStartingJob] = useState(null);
+  const [cancellingJob, setCancellingJob] = useState(false);
+  const [jobError, setJobError] = useState(null);
+  const [videoLimit, setVideoLimit] = useState(1);
+
+  // Collection job types
+  const collectionJobs = [
+    { type: "full", label: "Full Collection", icon: "🚀", description: "Run complete pipeline: channels, videos, claims, narratives, comments", hasLimit: true },
+    { type: "claims", label: "Extract Claims", icon: "⚠", description: "Extract claims from unprocessed transcripts" },
+    { type: "narratives", label: "Extract Narratives", icon: "🧭", description: "Cluster claims into narratives for unprocessed videos" },
+    { type: "comments", label: "Fetch Comments", icon: "💬", description: "Fetch YouTube comments for videos without them" },
+    { type: "analyze_comments", label: "Analyze Sentiment", icon: "📊", description: "Run sentiment analysis on pending comments" },
+  ];
+
+  const handleStartJob = async (jobType) => {
+    setStartingJob(jobType);
+    setJobError(null);
+    
+    try {
+      const limit = jobType === "full" ? videoLimit : 1;
+      const result = await startCollectionJob(jobType, limit);
+      
+      if (result.error) {
+        setJobError(result.error);
+      } else {
+        // Refresh data to show new job status
+        onRefresh();
+      }
+    } catch (err) {
+      setJobError(err.message || "Failed to start job");
+    } finally {
+      setStartingJob(null);
+    }
+  };
+
+  const handleCancelJob = async () => {
+    setCancellingJob(true);
+    setJobError(null);
+
+    try {
+      await cancelCollectionJob();
+      onRefresh();
+    } catch (err) {
+      setJobError(err.message || "Failed to cancel job");
+    } finally {
+      setCancellingJob(false);
+    }
+  };
+
+  const isJobRunning = collectionStatus?.status === "running";
+  const currentJob = collectionStatus?.job;
+  const cancelRequested = Boolean(currentJob?.cancel_requested);
+
   // Generate service stats from the real data
   const serviceData = [
     { 
@@ -910,13 +976,129 @@ function ServicesTab({ stats }) {
     <div className="admin-tab-content">
       <div className="admin-page-header">
         <h1>Service Status</h1>
-        <p>Monitor individual collection services</p>
+        <p>Monitor individual collection services and run manual data collection</p>
       </div>
 
-      <div className="services-grid">
-        {serviceData.map(service => (
-          <ServiceCard key={service.name} service={service} />
-        ))}
+      {/* Collection Controls Card */}
+      <div className="admin-card collection-controls-card">
+        <div className="admin-card-header">
+          <h2>🎮 Manual Data Collection</h2>
+          <span className={`collection-status-badge ${isJobRunning ? "running" : "idle"}`}>
+            {isJobRunning ? (cancelRequested ? "Cancelling" : "Job Running") : "Ready"}
+          </span>
+        </div>
+
+        {/* Current Job Status */}
+        {currentJob && (
+          <div className={`collection-job-status ${currentJob.status}`}>
+            <div className="job-status-header">
+              <span className="job-status-icon">
+                {currentJob.status === "running" ? (cancelRequested ? "🛑" : "⏳") : currentJob.status === "completed" ? "✓" : currentJob.status === "cancelled" ? "🛑" : "⚠"}
+              </span>
+              <span className="job-status-type">{currentJob.type}</span>
+              <span className={`job-status-state ${currentJob.status}`}>{currentJob.status}</span>
+            </div>
+            <div className="job-status-details">
+              <span>Started by: <strong>{currentJob.started_by}</strong></span>
+              <span>Started: <strong>{new Date(currentJob.started_at).toLocaleTimeString()}</strong></span>
+              {currentJob.cancel_requested && currentJob.cancelled_by && (
+                <span>Cancel requested by: <strong>{currentJob.cancelled_by}</strong></span>
+              )}
+              {currentJob.completed_at && (
+                <span>Completed: <strong>{new Date(currentJob.completed_at).toLocaleTimeString()}</strong></span>
+              )}
+            </div>
+            {currentJob.error && (
+              <div className="job-status-error">
+                Error: {currentJob.error}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Error display */}
+        {jobError && (
+          <div className="collection-error">
+            <span>⚠ {jobError}</span>
+            <button onClick={() => setJobError(null)}>✕</button>
+          </div>
+        )}
+
+        {isJobRunning && (
+          <div className="collection-cancel-row">
+            <button
+              className="collection-job-btn collection-cancel-btn"
+              onClick={handleCancelJob}
+              disabled={cancellingJob || cancelRequested}
+            >
+              {cancellingJob ? "Requesting cancel..." : cancelRequested ? "Cancellation Requested" : "Cancel Current Job"}
+            </button>
+          </div>
+        )}
+
+        {/* Collection Job Buttons */}
+        <div className="collection-jobs-grid">
+          {collectionJobs.map(job => (
+            <div key={job.type} className={`collection-job-card ${isJobRunning && currentJob?.type !== job.type ? "disabled" : ""}`}>
+              <div className="collection-job-header">
+                <span className="collection-job-icon">{job.icon}</span>
+                <span className="collection-job-label">{job.label}</span>
+              </div>
+              <p className="collection-job-description">{job.description}</p>
+              
+              {job.hasLimit && (
+                <div className="collection-job-options">
+                  <label htmlFor={`limit-${job.type}`}>Videos per channel:</label>
+                  <input
+                    id={`limit-${job.type}`}
+                    type="number"
+                    min="1"
+                    max="50"
+                    value={videoLimit}
+                    onChange={(e) => setVideoLimit(Math.max(1, parseInt(e.target.value) || 1))}
+                    disabled={isJobRunning}
+                  />
+                </div>
+              )}
+              
+              <button
+                className={`collection-job-btn ${startingJob === job.type ? "starting" : ""}`}
+                onClick={() => handleStartJob(job.type)}
+                disabled={isJobRunning || startingJob}
+              >
+                {startingJob === job.type ? (
+                  <>
+                    <span className="btn-spinner" /> Starting...
+                  </>
+                ) : isJobRunning && currentJob?.type === job.type ? (
+                  cancelRequested ? "Cancelling..." : "Running..."
+                ) : (
+                  <>Run {job.label}</>
+                )}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="collection-info">
+          <p>
+            <strong>Note:</strong> Only one collection job can run at a time. 
+            Jobs run in the background — refresh to check status. 
+            Check the <strong>Logs</strong> tab to monitor progress.
+          </p>
+        </div>
+      </div>
+
+      {/* Service Status Grid */}
+      <div className="admin-card">
+        <div className="admin-card-header">
+          <h2>Service Overview</h2>
+        </div>
+        <div className="services-grid">
+          {serviceData.map(service => (
+            <ServiceCard key={service.name} service={service} />
+          ))}
+        </div>
       </div>
     </div>
   );

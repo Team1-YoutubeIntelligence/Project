@@ -16,6 +16,7 @@ import json
 import time
 import logging
 from app.api.GroqInterface import GroqInterface
+from collection.job_control import raise_if_cancelled, sleep_with_cancel
 
 logger = logging.getLogger(__name__)
 
@@ -188,6 +189,7 @@ class CommentSentimentService:
         all_keys_exhausted_count = 0
 
         for i in range(0, total, COMMENT_BATCH_SIZE):
+            raise_if_cancelled()
             batch = pending[i:i + COMMENT_BATCH_SIZE]
             batch_num = (i // COMMENT_BATCH_SIZE) + 1
 
@@ -205,11 +207,11 @@ class CommentSentimentService:
                     break
 
                 print(f"  ⚠ All keys exhausted (attempt {all_keys_exhausted_count}/{MAX_ALL_KEYS_EXHAUSTED_RETRIES}). Pausing {RATE_LIMIT_PAUSE}s then resetting keys...")
-                time.sleep(RATE_LIMIT_PAUSE)
+                sleep_with_cancel(RATE_LIMIT_PAUSE)
                 self.groq.reset_exhausted_keys()
             else:
                 all_keys_exhausted_count = 0  # reset on success
-                time.sleep(REQUEST_DELAY)
+                sleep_with_cancel(REQUEST_DELAY)
 
         print(f"Sentiment analysis complete: {processed}/{total} comments analyzed.")
 

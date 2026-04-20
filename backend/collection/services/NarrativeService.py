@@ -17,6 +17,8 @@ import json
 import time
 from typing import List, Tuple
 from app.api.GroqInterface import GroqInterface
+from Config import GROQ_TPM_LIMIT
+from collection.job_control import raise_if_cancelled, sleep_with_cancel
 
 # Token counting setup
 try:
@@ -40,6 +42,8 @@ class NarrativeService:
         self.groq = GroqInterface()
         # Shared log to track TPM across different method calls in a single session
         self.session_token_log = []
+        self.last_request_time = 0.0
+        self.min_request_interval = 8.0
         
         self.standard_topics = [
             "Technology", "Politics", "Finance", "Health", 
@@ -67,6 +71,7 @@ class NarrativeService:
         estimated_tokens = count_tokens(prompt) + max_completion
         
         while True:
+            raise_if_cancelled()
             now = time.time()
             cutoff = now - 60
             # Prune old entries (older than 1 minute)
@@ -78,7 +83,14 @@ class NarrativeService:
             
             wait_time = 5
             logger.info(f"NarrativeService waiting for TPM budget ({tokens_used}/{tpm_limit} used). Waiting {wait_time}s...")
-            time.sleep(wait_time)
+            sleep_with_cancel(wait_time)
+
+        if self.last_request_time > 0:
+            elapsed = time.time() - self.last_request_time
+            if elapsed < self.min_request_interval:
+                delay = self.min_request_interval - elapsed
+                logger.debug(f"NarrativeService waiting {delay:.1f}s for min request interval.")
+                sleep_with_cancel(delay)
             
         return estimated_tokens
 
@@ -87,13 +99,16 @@ class NarrativeService:
         estimated = self._wait_for_tpm(prompt, token_usage_log, tpm_limit, max_completion)
         
         max_retries = 5
-        retry_wait = 30 
+        retry_wait = 10
 
         for attempt in range(max_retries):
+            raise_if_cancelled()
             try:
-                response = self.groq.send_prompt(prompt)
+                self.last_request_time = time.time()
+                response, usage = self.groq.send_prompt(prompt, return_usage=True)
                 if token_usage_log is not None:
-                    token_usage_log.append((time.time(), estimated))
+                    actual_tokens = usage.get("total_tokens", estimated)
+                    token_usage_log.append((time.time(), actual_tokens))
                 self.groq.reset_exhausted_keys()
                 return response
             except Exception as e:
@@ -103,7 +118,7 @@ class NarrativeService:
                 if is_rate_limit and attempt < max_retries - 1:
                     logger.warning(f"Narrative LLM rate limited. Attempt {attempt+1}. Retrying in {retry_wait}s...")
                     self.groq.reset_exhausted_keys()
-                    time.sleep(retry_wait)
+                    sleep_with_cancel(retry_wait)
                     continue
                 raise e
         
@@ -209,7 +224,11 @@ class NarrativeService:
             logger.error(f"Failed LLM synthesis for video {v_id}: {e}")
             raise 
 
-    def extract_narratives_from_transcripts_with_no_narratives(self, tpm_limit: int = 8000) -> None:
+    def extract_narratives_from_transcripts_with_no_narratives(self, tpm_limit: int = None) -> None:
+        if tpm_limit is None:
+            tpm_limit = GROQ_TPM_LIMIT
+
+        logger.info(f"Starting narrative extraction. TPM limit: {tpm_limit}")
         conn = sqlite3.connect(DB_PATH)
         try:
             cursor = conn.cursor()
@@ -222,6 +241,7 @@ class NarrativeService:
             video_ids = [row[0] for row in cursor.fetchall()]
 
             for v_id in video_ids:
+                raise_if_cancelled()
                 cursor.execute("SELECT id, claim_text, timestamp FROM claims WHERE video_id = ?", (v_id,))
                 claims_data = cursor.fetchall()
                 
@@ -241,7 +261,10 @@ class NarrativeService:
         finally:
             conn.close()
 
-    def regenerate_narrative_for_video(self, video_id: str, tpm_limit: int = 8000) -> None:
+    def regenerate_narrative_for_video(self, video_id: str, tpm_limit: int = None) -> None:
+        if tpm_limit is None:
+            tpm_limit = GROQ_TPM_LIMIT
+
         conn = sqlite3.connect(DB_PATH)
         try:
             cursor = conn.cursor()
@@ -284,16 +307,20 @@ class NarrativeService:
             video_ids = [row[0] for row in cursor.fetchall()]
 
             for v_id in video_ids:
+                raise_if_cancelled()
                 cursor.execute("SELECT id, claim_text, timestamp FROM claims WHERE video_id = ?", (v_id,))
                 claims_data = cursor.fetchall()
                 if claims_data:
                     self._cleanup_narratives_for_video(cursor, v_id)
-                    self._generate_narratives_from_global_context(cursor, v_id, claims_data, 8000)
+                    self._generate_narratives_from_global_context(cursor, v_id, claims_data, GROQ_TPM_LIMIT)
                     conn.commit()
         finally:
             conn.close()
 
-    def backfill_narrative_topics(self, tpm_limit: int = 8000) -> None:
+    def backfill_narrative_topics(self, tpm_limit: int = None) -> None:
+        if tpm_limit is None:
+            tpm_limit = GROQ_TPM_LIMIT
+
         conn = sqlite3.connect(DB_PATH)
         try:
             cursor = conn.cursor()
@@ -303,6 +330,7 @@ class NarrativeService:
             """)
             to_fix = cursor.fetchall()
             for n_id, label, desc in to_fix:
+                raise_if_cancelled()
                 topics = self._classify_narrative_topics(label, desc, self.session_token_log, tpm_limit)
                 for topic_name in topics:
                     cursor.execute("INSERT OR IGNORE INTO topics (name) VALUES (?)", (topic_name,))
