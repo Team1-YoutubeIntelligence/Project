@@ -1598,10 +1598,12 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
 
   return (
     <div className="page">
-      <div className="page-intro">
-        <h1>🛡 Brand Safety Report</h1>
-        <p>Comprehensive, data-driven brand safety intelligence for advertiser decision-making. Every metric is computed from extracted claims, narratives, and audience comments — no guesswork.</p>
-      </div>
+      {result && (
+        <div className="page-intro">
+          <h1>🛡 Brand Safety Report</h1>
+          <p>Comprehensive, data-driven brand safety intelligence for advertiser decision-making. Every metric is computed from extracted claims, narratives, and audience comments — no guesswork.</p>
+        </div>
+      )}
 
       <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
       {result && !loading && (
@@ -1613,9 +1615,7 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
       {error && <ErrorBanner message={error} />}
       {loading && <LoadingIndicator />}
 
-      {!channel && !loading && !error && (
-        <div className="empty-state-box"><span className="empty-icon">🛡</span><p>Enter a channel name to generate a brand safety report.</p></div>
-      )}
+      {!channel && !loading && !error && <BrandSafetyHeroSection />}
 
       {channel && !loading && (
         <>
@@ -1991,6 +1991,193 @@ function HeroSection() {
             <p>Track temporal patterns and discussion peaks</p>
           </div>
         </div>
+
+        {/* Mock result preview matching */}
+        <div className="nar-preview-section" style={{ marginTop: "3rem", pointerEvents: "none", opacity: 0.95 }}>
+          <p className="nar-preview-label">WHAT RESULTS LOOK LIKE</p>
+
+          <div className="results-container">
+            
+            {/* 1. Channel Card */}
+            <div className="channel-card">
+              <div className="channel-left">
+                <div className="channel-logo">
+                  <img 
+                    src="https://en.wikipedia.org/wiki/Special:FilePath/Marques_Brownlee_cropped.jpg?width=100" 
+                    alt="Marques Brownlee" 
+                    className="channel-logo-img" 
+                  />
+                </div>
+                <div>
+                  <h2 style={{ margin: "0 0 4px 0", fontSize: "1.5rem" }}>Marques Brownlee</h2>
+                  <p className="channel-subtitle">YouTube Channel</p>
+                  <div className="channel-stats">
+                    <div className="stat-box"><div className="stat-value">20.8M</div><div className="stat-label">Subscribers</div></div>
+                    <div className="stat-box"><div className="stat-value">1</div><div className="stat-label">Videos Analyzed</div></div>
+                    <div className="stat-box"><div className="stat-value">Mar 21, 2008</div><div className="stat-label">Created</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. AI Creator Summary */}
+            <div className="creator-summary-card">
+              <div className="creator-summary-header">
+                <div className="creator-summary-title-row">
+                  <span className="creator-summary-icon">◆</span>
+                  <h3 style={{ margin: 0 }}>AI Creator Insights</h3>
+                </div>
+                <button className="creator-summary-refresh">↻</button>
+              </div>
+              <p className="creator-summary-text">The creator consistently evaluates smartphones with a focus on design aesthetics, performance smoothness, and camera capabilities. Their reviews highlight sleek, minimalist builds and buttery-smooth operation while noting shortcomings in imaging quality. The tone remains objective and moderately upbeat, praising style and speed but candidly pointing out average cameras and the brand's reluctance to push flagship specs.</p>
+              <div className="creator-summary-themes">
+                <span className="creator-summary-theme-tag">Design & Aesthetics</span>
+                <span className="creator-summary-theme-tag">Performance & Smoothness</span>
+                <span className="creator-summary-theme-tag">Camera Limitations</span>
+              </div>
+              <div className="creator-summary-meta">
+                <span className="creator-summary-timestamp">Updated 4/20/2026</span>
+                <button className="creator-summary-sources-btn">See Sources (1)</button>
+              </div>
+            </div>
+
+            {/* 3. Risk Assessment */}
+            <div className="risk-card">
+              <div className="risk-header">
+                <div>
+                  <h3 style={{ margin: 0 }}>Risk Assessment</h3>
+                  <p className="risk-verdict-text" style={{ color: "#8b949e", textTransform: "uppercase", fontSize: "0.8rem", letterSpacing: "0.5px", marginTop: "4px" }}>
+                    ELEVATED RISK — Caution advised, review risk factors
+                  </p>
+                </div>
+                <div className="risk-score medium" style={{ fontSize: "2.5rem", color: "#eab308" }}>58/100</div>
+              </div>
+              <div className="risk-bar">
+                <div className="risk-fill" style={{ width: "58%", background: "linear-gradient(90deg, #22c55e, #eab308, #ef4444)" }} />
+              </div>
+              <div className="risk-factors-preview">
+                <span className="risk-factor-pill high">🔴 Content Polarization</span>
+                <span className="risk-factor-pill medium">🟡 Negative Content Skew</span>
+              </div>
+            </div>
+
+            {/* 4. Claims Analysis */}
+            <div className="claims-card">
+              <div className="claims-header">
+                <div>
+                  <h3 style={{ margin: 0 }}>Claims Analysis</h3>
+                  <p style={{ margin: 0, color: "var(--text-3)", fontSize: "0.9rem" }}>Extracted factual statements</p>
+                </div>
+                <div className="claims-total">7<span>Total Claims</span></div>
+              </div>
+              
+              <div className="claim-item">
+                <p className="claim-text">"These are good phones."</p>
+                <div className="claim-meta">
+                  <span style={{ color: "var(--text-3)" }}>Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                </div>
+                <div className="claim-badges">
+                  <span className="badge sentiment-positive">Positive</span>
+                  <span className="badge toxicity-low">Toxicity: Low</span>
+                </div>
+                <div className="claim-narrative-tags">
+                  <span className="narrative-tag">Nothing Too Fancy: Sleek Design & Smooth Performance, but Average Cameras</span>
+                </div>
+              </div>
+              
+              <div className="claim-item">
+                <p className="claim-text">"I happen to think they're the two best looking Nothing phones of all time."</p>
+                <div className="claim-meta">
+                  <span style={{ color: "var(--text-3)" }}>Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                </div>
+                <div className="claim-badges">
+                  <span className="badge sentiment-positive">Positive</span>
+                  <span className="badge toxicity-low">Toxicity: Low</span>
+                </div>
+                <div className="claim-narrative-tags">
+                  <span className="narrative-tag">Nothing Too Fancy: Sleek Design & Smooth Performance, but Average Cameras</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 5. Narrative Mapping */}
+            <div className="narratives-card">
+              <div className="narratives-header">
+                <div>
+                  <h3 style={{ margin: 0 }}>Narrative Mapping</h3>
+                  <p style={{ margin: 0, color: "var(--text-3)", fontSize: "0.9rem" }}>High-level themes across claims</p>
+                </div>
+                <div className="narratives-total">1<span>Active Narratives</span></div>
+              </div>
+              <div className="narrative-item">
+                <div className="narrative-header-row">
+                  <h4 style={{ margin: 0 }}>Nothing Too Fancy: Sleek Design & Smooth Performance, but Average Cameras</h4>
+                  <div className="narrative-badge high">High</div>
+                </div>
+                <p className="narrative-description">These phones are undeniably good, boasting the best-looking Nothing designs and buttery-smooth, snappy performance, yet their cameras remain average and the brand isn't pursuing a high-end flagship with top-tier specs.</p>
+                <div className="narrative-meta">7 claims · 1 video</div>
+                <div className="prominence-bar">
+                  <div className="prominence-fill" style={{ width: `95%` }} />
+                </div>
+              </div>
+            </div>
+
+            {/* 6. Trend Detection */}
+            <div className="narratives-card">
+              <div className="narratives-header">
+                <div>
+                  <h3 style={{ margin: 0 }}>Trend Detection</h3>
+                  <p style={{ margin: 0, color: "var(--text-3)", fontSize: "0.9rem" }}>Temporal discussion intensity</p>
+                </div>
+              </div>
+              <div style={{ height: 260, width: "100%", marginTop: "16px" }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={[{ date: "Mar 18, 2026", mentions: 7 }]}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                    <XAxis dataKey="date" stroke="#9ca3af" tick={{ fontSize: 12 }} />
+                    <YAxis stroke="#9ca3af" domain={[0, 8]} allowDecimals={false} tick={{ fontSize: 12 }} />
+                    <Tooltip contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6', borderRadius: "8px" }} />
+                    <Line type="monotone" dataKey="mentions" stroke="#8b5cf6" strokeWidth={3} dot={{ r: 5, fill: "#1f2937", stroke: "#8b5cf6", strokeWidth: 2 }} activeDot={{ r: 7 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* 7. Audience Insights */}
+            <div className="claims-card">
+              <div className="claims-header">
+                <div>
+                  <h3 style={{ margin: 0 }}>Audience Insights</h3>
+                  <p style={{ margin: 0, color: "var(--text-3)", fontSize: "0.9rem" }}>Top comments and sentiment from viewers</p>
+                </div>
+                <div className="claims-total">50<span>Comments</span></div>
+              </div>
+              <div className="cmt-video-group">
+                <div className="cmt-video-label">
+                  <span className="cmt-video-title">Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                  <span className="cmt-video-views">2.16M views</span>
+                </div>
+                <div className="cmt-panel">
+                  <button className="cmt-toggle">
+                    <div className="cmt-toggle-left">
+                      <span className="cmt-toggle-icon">💬</span>
+                      <span className="cmt-toggle-label">
+                        Audience Comments
+                        <span className="cmt-toggle-count">50</span>
+                      </span>
+                    </div>
+                    <svg className="cmt-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        {/* Mock data ends here */}
+
       </div>
   );
 }
@@ -2559,5 +2746,288 @@ function AuthModal({ onClose, onSuccess }) {
           </div>
         </div>
       </div>
+  );
+}
+/* ================================================================
+   BRAND SAFETY HERO SECTION (MOCK PREVIEW)
+   ================================================================ */
+function BrandSafetyHeroSection() {
+  return (
+    <div className="hero-info" style={{ marginTop: "2rem" }}>
+      <p className="powered-text">Granular risk profiling powered by semantic narrative and comment analysis</p>
+      <div className="hero-diamond">🛡</div>
+      <h2 className="hero-title">Brand Safety Report</h2>
+      <p className="hero-subtext">Enter a YouTube channel name to instantly generate an advertiser-grade safety report. We map content against key risk vectors to protect your brand.</p>
+      
+      <div className="features-grid">
+        <div className="feature-card">
+          <div className="feature-icon warning">⚖</div>
+          <h3>Controversy Index</h3>
+          <p>Detect polarizing stances and high-variance sentiment</p>
+        </div>
+        <div className="feature-card">
+          <div className="feature-icon trend">👥</div>
+          <h3>Audience Health</h3>
+          <p>Score viewer toxicity and brand-safety flag rates</p>
+        </div>
+        <div className="feature-card">
+          <div className="feature-icon chart">🎯</div>
+          <h3>Advertiser Suitability</h3>
+          <p>Match creator risk profiles to specific industry tolerances</p>
+        </div>
+      </div>
+
+      {/* Mock result preview for Brand Safety matching the actual UI */}
+      <div className="nar-preview-section" style={{ marginTop: "3rem" }}>
+        <p className="nar-preview-label">WHAT RESULTS LOOK LIKE</p>
+
+        <div className="bs-report" style={{ marginTop: "16px", pointerEvents: "none", opacity: 0.95 }}>
+
+          {/* Mock Channel Header */}
+          <div className="channel-card compact" style={{ background: "var(--bg-2)", border: "1px solid var(--border)", padding: "16px", borderRadius: "12px", marginBottom: "16px" }}>
+            <div className="channel-left">
+              <img 
+                src="https://en.wikipedia.org/wiki/Special:FilePath/Marques_Brownlee_cropped.jpg?width=100" 
+                alt="Marques Brownlee" 
+                style={{ width: "48px", height: "48px", borderRadius: "50%", objectFit: "cover" }} 
+              />
+              <div>
+                <h3 style={{ margin: 0, fontSize: "1.2rem" }}>Marques Brownlee</h3>
+                <p className="channel-subtitle" style={{ margin: 0, color: "var(--text-3)", fontSize: "0.9rem" }}>20.8M subscribers</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Mock Composite Score */}
+          <div className="bs-hero-card" style={{ borderColor: "#f97316", marginBottom: "16px", background: "var(--bg-2)" }}>
+            <div className="bs-hero-top">
+              <div className="bs-hero-score-wrap">
+                <div className="bs-hero-score" style={{ color: "#f97316", fontSize: "3rem" }}>58</div>
+                <span className="bs-hero-of">/100 risk</span>
+              </div>
+              <div className="bs-hero-verdict">
+                <span className="bs-hero-verdict-text" style={{ color: "#f97316", fontWeight: "bold", fontSize: "1.1rem" }}>ELEVATED RISK — Caution advised, review risk factors</span>
+                <p className="bs-hero-sub" style={{ color: "var(--text-3)" }}>Based on 7 claims across content and audience analysis</p>
+              </div>
+            </div>
+            <div className="bs-hero-bar" style={{ marginTop: "16px" }}>
+              <div className="bs-hero-bar-track" style={{ background: "var(--bg-3)", height: "8px", borderRadius: "4px", position: "relative" }}>
+                <div className="bs-hero-bar-fill" style={{ width: `58%`, background: "#f97316", height: "100%", borderRadius: "4px" }} />
+              </div>
+              <div className="bs-hero-bar-labels" style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "var(--text-3)", marginTop: "8px" }}>
+                <span>Safe</span><span>Moderate</span><span>Elevated</span><span>High Risk</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Mock 4-Metric Grid */}
+          <div className="bs-metrics-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
+            
+            <div className="bs-metric-card" style={{ background: "var(--bg-2)", padding: "20px", borderRadius: "12px", border: "1px solid var(--border)" }}>
+              <div className="bs-mc-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
+                <h4 className="bs-mc-title" style={{ margin: 0 }}>Controversy Index</h4>
+                <span className="bs-mc-label" style={{ color: "#ef4444", fontSize: "0.75rem", fontWeight: "bold" }}>HIGH</span>
+              </div>
+              <div className="bs-mc-score-row" style={{ display: "flex", alignItems: "baseline", gap: "4px", marginBottom: "12px" }}>
+                <span className="bs-mc-score" style={{ color: "#ef4444", fontSize: "2rem", fontWeight: "bold" }}>100</span>
+                <span className="bs-mc-of" style={{ color: "var(--text-3)", fontSize: "0.9rem" }}>/100</span>
+              </div>
+              <div className="bs-mc-bar" style={{ height: "4px", background: "var(--bg-3)", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
+                <div className="bs-mc-bar-fill" style={{ width: `100%`, background: "#ef4444", height: "100%" }} />
+              </div>
+              <p className="bs-mc-desc" style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: "0 0 8px 0" }}>Measures sentiment polarization — high scores mean the creator takes strongly opposing stances that attract controversy.</p>
+              <span className="bs-mc-detail" style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>Sentiment σ: 0.4435</span>
+            </div>
+
+            <div className="bs-metric-card" style={{ background: "var(--bg-2)", padding: "20px", borderRadius: "12px", border: "1px solid var(--border)" }}>
+              <div className="bs-mc-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
+                <h4 className="bs-mc-title" style={{ margin: 0 }}>Audience Health</h4>
+                <span className="bs-mc-label" style={{ color: "#6b7280", fontSize: "0.75rem", fontWeight: "bold", textAlign: "right" }}>NO COMMENT DATA</span>
+              </div>
+              <div className="bs-mc-score-row" style={{ display: "flex", alignItems: "baseline", gap: "4px", marginBottom: "12px" }}>
+                <span className="bs-mc-score" style={{ color: "#6b7280", fontSize: "2rem", fontWeight: "bold" }}>—</span>
+                <span className="bs-mc-of" style={{ color: "var(--text-3)", fontSize: "0.9rem" }}>/100</span>
+              </div>
+              <div className="bs-mc-bar" style={{ height: "4px", background: "var(--bg-3)", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
+                <div className="bs-mc-bar-fill" style={{ width: `0%`, background: "#6b7280", height: "100%" }} />
+              </div>
+              <p className="bs-mc-desc" style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: "0 0 8px 0" }}>How safe and engaged is the creator's audience, based on comment toxicity, sentiment, and brand safety flags.</p>
+              <span className="bs-mc-detail" style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>No comment data</span>
+            </div>
+
+            <div className="bs-metric-card" style={{ background: "var(--bg-2)", padding: "20px", borderRadius: "12px", border: "1px solid var(--border)" }}>
+              <div className="bs-mc-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
+                <h4 className="bs-mc-title" style={{ margin: 0 }}>Content Consistency</h4>
+                <span className="bs-mc-label" style={{ color: "#ef4444", fontSize: "0.75rem", fontWeight: "bold" }}>UNPREDICTABLE</span>
+              </div>
+              <div className="bs-mc-score-row" style={{ display: "flex", alignItems: "baseline", gap: "4px", marginBottom: "12px" }}>
+                <span className="bs-mc-score" style={{ color: "#ef4444", fontSize: "2rem", fontWeight: "bold" }}>0</span>
+                <span className="bs-mc-of" style={{ color: "var(--text-3)", fontSize: "0.9rem" }}>/100</span>
+              </div>
+              <div className="bs-mc-bar" style={{ height: "4px", background: "var(--bg-3)", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
+                <div className="bs-mc-bar-fill" style={{ width: `100%`, background: "#ef4444", height: "100%" }} />
+              </div>
+              <p className="bs-mc-desc" style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: "0 0 8px 0" }}>How predictable is the creator's content stance. Unpredictable creators pose higher sponsorship risk.</p>
+              <span className="bs-mc-detail" style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>Sentiment IQR: 0.85</span>
+            </div>
+
+            <div className="bs-metric-card" style={{ background: "var(--bg-2)", padding: "20px", borderRadius: "12px", border: "1px solid var(--border)" }}>
+              <div className="bs-mc-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
+                <h4 className="bs-mc-title" style={{ margin: 0 }}>Toxicity Ceiling</h4>
+                <span className="bs-mc-label" style={{ color: "#22c55e", fontSize: "0.75rem", fontWeight: "bold" }}>LOW</span>
+              </div>
+              <div className="bs-mc-score-row" style={{ display: "flex", alignItems: "baseline", gap: "4px", marginBottom: "12px" }}>
+                <span className="bs-mc-score" style={{ color: "#22c55e", fontSize: "2rem", fontWeight: "bold" }}>0</span>
+                <span className="bs-mc-of" style={{ color: "var(--text-3)", fontSize: "0.9rem" }}>/100</span>
+              </div>
+              <div className="bs-mc-bar" style={{ height: "4px", background: "var(--bg-3)", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
+                <div className="bs-mc-bar-fill" style={{ width: `0%`, background: "#22c55e", height: "100%" }} />
+              </div>
+              <p className="bs-mc-desc" style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: "0 0 8px 0" }}>95th percentile toxicity — the worst-case content a brand might be adjacent to.</p>
+              <span className="bs-mc-detail" style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>Average: 0%</span>
+            </div>
+          </div>
+
+          {/* Mock Risk Factors */}
+          <div className="bs-card" style={{ background: "var(--bg-2)", padding: "24px", borderRadius: "12px", border: "1px solid var(--border)", marginBottom: "16px" }}>
+            <h3 className="bs-card-title" style={{ margin: "0 0 8px 0", borderBottom: "none" }}>⚠ Risk Factors</h3>
+            <p className="bs-card-sub" style={{ color: "var(--text-3)", fontSize: "0.9rem", marginBottom: "20px" }}>Specific, evidence-backed concerns for advertiser review</p>
+            
+            <div className="bs-risk-factors" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div className="bs-risk-factor" style={{ background: "var(--bg-1)", padding: "16px", borderRadius: "8px", borderLeft: "4px solid #ef4444" }}>
+                <div className="bs-rf-header" style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
+                  <span className="bs-rf-severity" style={{ background: "rgba(239, 68, 68, 0.1)", color: "#ef4444", padding: "2px 6px", borderRadius: "4px", fontSize: "0.7rem", fontWeight: "bold" }}>HIGH</span>
+                  <span className="bs-rf-category" style={{ fontWeight: "bold" }}>Content Polarization</span>
+                </div>
+                <p className="bs-rf-desc" style={{ fontSize: "0.9rem", margin: "0 0 12px 0", color: "var(--text-2)" }}>Controversy index of 100/100 — creator takes strongly opposing stances across content</p>
+                <div className="bs-rf-evidence" style={{ display: "flex", flexDirection: "column", gap: "6px", borderLeft: "2px solid var(--border)", paddingLeft: "12px" }}>
+                  <span className="bs-rf-evidence-item" style={{ fontSize: "0.85rem", fontStyle: "italic", color: "var(--text-3)" }}>"They can't make a competitive super high-end flagship phone right now because they can't."</span>
+                  <span className="bs-rf-evidence-item" style={{ fontSize: "0.85rem", fontStyle: "italic", color: "var(--text-3)" }}>"Nothing is clearly not going to do a full-on flagship phone with a Snapdragon 8 Elite Gen 5 and 16 g"</span>
+                </div>
+              </div>
+
+              <div className="bs-risk-factor" style={{ background: "var(--bg-1)", padding: "16px", borderRadius: "8px", borderLeft: "4px solid #eab308" }}>
+                <div className="bs-rf-header" style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
+                  <span className="bs-rf-severity" style={{ background: "rgba(234, 179, 8, 0.1)", color: "#eab308", padding: "2px 6px", borderRadius: "4px", fontSize: "0.7rem", fontWeight: "bold" }}>MEDIUM</span>
+                  <span className="bs-rf-category" style={{ fontWeight: "bold" }}>Negative Content Skew</span>
+                </div>
+                <p className="bs-rf-desc" style={{ fontSize: "0.9rem", margin: "0 0 12px 0", color: "var(--text-2)" }}>29% of claims have negative sentiment — content leans critical/negative</p>
+                <div className="bs-rf-evidence" style={{ display: "flex", flexDirection: "column", gap: "6px", borderLeft: "2px solid var(--border)", paddingLeft: "12px" }}>
+                  <span className="bs-rf-evidence-item" style={{ fontSize: "0.85rem", fontStyle: "italic", color: "var(--text-3)" }}>"They can't make a competitive super high-end flagship phone right now because they can't."</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Mock Suitability */}
+          <div className="bs-card" style={{ background: "var(--bg-2)", padding: "24px", borderRadius: "12px", border: "1px solid var(--border)", marginBottom: "16px" }}>
+            <h3 className="bs-card-title" style={{ margin: "0 0 8px 0", borderBottom: "none" }}>📊 Advertiser Category Suitability</h3>
+            <p className="bs-card-sub" style={{ color: "var(--text-3)", fontSize: "0.9rem", marginBottom: "20px" }}>Go/Caution/Avoid verdicts calibrated to each industry's specific risk tolerance</p>
+            
+            <div className="bs-suit-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "12px" }}>
+              {["Family & Children", "Health & Wellness", "Financial Services", "Luxury & Fashion", "Consumer Electronics", "Gaming & Entertainment", "News & Current Affairs", "Edgy / Direct-to-Consumer"].map(cat => (
+                <div key={cat} className="bs-suit-item" style={{ background: "var(--bg-1)", padding: "16px", borderRadius: "8px", border: "1px solid #eab308" }}>
+                  <div className="bs-suit-top" style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+                    <span className="bs-suit-cat" style={{ fontWeight: "bold" }}>{cat}</span>
+                  </div>
+                  <span className="bs-suit-verdict" style={{ display: "inline-block", background: "rgba(234, 179, 8, 0.1)", color: "#eab308", padding: "2px 6px", borderRadius: "4px", fontSize: "0.75rem", fontWeight: "bold", marginBottom: "8px" }}>CAUTION</span>
+                  <p className="bs-suit-reason" style={{ fontSize: "0.8rem", color: "var(--text-3)", margin: 0 }}>controversy (100) exceeds limit</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Mock Narrative Risk Breakdown */}
+          <div className="bs-card" style={{ background: "var(--bg-2)", padding: "24px", borderRadius: "12px", border: "1px solid var(--border)", marginBottom: "16px" }}>
+            <h3 className="bs-card-title" style={{ margin: "0 0 8px 0", borderBottom: "none" }}>🧭 Narrative Risk Breakdown</h3>
+            <p className="bs-card-sub" style={{ color: "var(--text-3)", fontSize: "0.9rem", marginBottom: "20px" }}>Per-narrative risk classification with toxicity and sentiment data</p>
+            <div className="bs-nar-risks">
+              <div className="bs-nar-risk-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                <div className="bs-nar-risk-left" style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                  <span className="bs-nar-risk-level" style={{ color: "#eab308", border: "1px solid #eab308", padding: "2px 8px", borderRadius: "4px", fontSize: "0.75rem", fontWeight: "bold" }}>Moderate</span>
+                  <span className="bs-nar-risk-label" style={{ fontWeight: 600 }}>**Nothing Too Fancy: Sleek Design & Smooth Performance, but A...</span>
+                </div>
+                <div className="bs-nar-risk-right" style={{ display: "flex", gap: "16px", alignItems: "center", fontSize: "0.85rem", color: "var(--text-3)" }}>
+                  <span className="bs-nar-risk-stat">Tox: 0%</span>
+                  <span className="bs-nar-risk-stat">Sent: 24%</span>
+                  <span className="bs-nar-risk-stat">7 claims</span>
+                  <svg className="sa-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Mock Polarizing Claims */}
+          <div className="bs-card" style={{ background: "var(--bg-2)", padding: "24px", borderRadius: "12px", border: "1px solid var(--border)", marginBottom: "16px" }}>
+            <h3 className="bs-card-title" style={{ margin: "0 0 8px 0", borderBottom: "none" }}>🔥 Most Polarizing Claims</h3>
+            <p className="bs-card-sub" style={{ color: "var(--text-3)", fontSize: "0.9rem", marginBottom: "20px" }}>Claims that deviate most from the creator's average sentiment — signals for controversy risk</p>
+            <div className="bs-polar-list" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              
+              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#1</span>
+                <div className="bs-polar-main">
+                  <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"They can't make a competitive super high-end flagship phone right now because they can't."</p>
+                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
+                    <span className="bs-polar-sent" style={{ color: "#ef4444", fontWeight: "bold" }}>Sentiment: -30%</span>
+                    <span className="bs-polar-dev">Deviation: 54%</span>
+                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#2</span>
+                <div className="bs-polar-main">
+                  <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"Nothing is clearly not going to do a full-on flagship phone with a Snapdragon 8 Elite Gen 5 and 16 gigs of RAM and a 7,000 mAh silicon carbon battery."</p>
+                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
+                    <span className="bs-polar-sent" style={{ color: "#ef4444", fontWeight: "bold" }}>Sentiment: -30%</span>
+                    <span className="bs-polar-dev">Deviation: 54%</span>
+                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#3</span>
+                <div className="bs-polar-main">
+                  <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"I happen to think they're the two best looking Nothing phones of all time."</p>
+                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
+                    <span className="bs-polar-sent" style={{ color: "#22c55e", fontWeight: "bold" }}>Sentiment: 70%</span>
+                    <span className="bs-polar-dev">Deviation: 46%</span>
+                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#4</span>
+                <div className="bs-polar-main">
+                  <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"I don't think anybody should be buying these phones expecting anything other than perfectly average cameras."</p>
+                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
+                    <span className="bs-polar-sent" style={{ color: "#ef4444", fontWeight: "bold" }}>Sentiment: -20%</span>
+                    <span className="bs-polar-dev">Deviation: 44%</span>
+                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#5</span>
+                <div className="bs-polar-main">
+                  <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"These are good phones."</p>
+                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
+                    <span className="bs-polar-sent" style={{ color: "#22c55e", fontWeight: "bold" }}>Sentiment: 60%</span>
+                    <span className="bs-polar-dev">Deviation: 36%</span>
+                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
   );
 }
