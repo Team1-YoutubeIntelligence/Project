@@ -6,6 +6,8 @@ import logging
 #from app.api.gemini_interface import GeminiInterface
 from app.api.GroqInterface import GroqInterface
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from Config import GROQ_TPM_LIMIT
+from collection.job_control import raise_if_cancelled, sleep_with_cancel
 
 try:
     import tiktoken
@@ -181,7 +183,13 @@ class ClaimService:
         windows_succeeded = 0
         windows_failed = 0
 
+        # Track last request time to enforce minimum delay between requests
+        # Groq has burst protection beyond just TPM limits
+        last_request_time = 0.0
+        min_request_interval = 8.0  # seconds between requests to avoid burst rejection
+
         for index, window_text in enumerate(windows):
+            raise_if_cancelled()
             full_prompt = CLAIM_EXTRACTION_PROMPT + f"\nTranscript Window ({index+1}/{len(windows)}):\n{window_text}"
             input_tokens = count_tokens(full_prompt)
             window_tokens = input_tokens + max_completion_tokens
@@ -190,6 +198,7 @@ class ClaimService:
             # TPM rate limiting per window
             if token_usage_log is not None:
                 while True:
+                    raise_if_cancelled()
                     now = time.time()
                     cutoff = now - 60
                     # Prune old entries
@@ -201,21 +210,33 @@ class ClaimService:
                     
                     wait_time = 5
                     logger.info(f"Window {index+1} waiting for TPM budget ({tokens_used}/{tpm_limit} used, need {window_tokens}). Waiting {wait_time}s...")
-                    time.sleep(wait_time)
+                    sleep_with_cancel(wait_time)
+
+            # Enforce minimum inter-request delay to avoid burst rate limits
+            if last_request_time > 0:
+                elapsed = time.time() - last_request_time
+                if elapsed < min_request_interval:
+                    delay = min_request_interval - elapsed
+                    logger.debug(f"Window {index+1} waiting {delay:.1f}s for min request interval.")
+                    sleep_with_cancel(delay)
 
             # Retry loop for rate limit errors
             max_retries = 5
-            retry_wait = 30  # seconds to wait on 429 error
+            retry_wait = 10  # seconds to wait on 429 error
             raw = None
+            actual_tokens = window_tokens  # fallback to estimate if usage not available
             
             for attempt in range(max_retries):
+                raise_if_cancelled()
                 try:
-                    raw = self.groq.send_prompt(full_prompt)
-                    logger.debug(f"LLM response received for window {index+1}.")
+                    last_request_time = time.time()  # Record BEFORE request
+                    raw, usage = self.groq.send_prompt(full_prompt, return_usage=True)
+                    actual_tokens = usage.get("total_tokens", window_tokens)
+                    logger.debug(f"LLM response received for window {index+1}. Actual tokens: {actual_tokens} (estimated: {window_tokens})")
                     
-                    # Log token usage after successful call
+                    # Log ACTUAL token usage after successful call
                     if token_usage_log is not None:
-                        token_usage_log.append((time.time(), window_tokens))
+                        token_usage_log.append((time.time(), actual_tokens))
                     
                     # Reset exhausted keys after successful call
                     self.groq.reset_exhausted_keys()
@@ -236,7 +257,7 @@ class ClaimService:
                         logger.warning(f"Window {index+1} rate limited (attempt {attempt+1}/{max_retries}). Waiting {retry_wait}s before retry...")
                         # Reset exhausted keys so they can be tried again after waiting
                         self.groq.reset_exhausted_keys()
-                        time.sleep(retry_wait)
+                        sleep_with_cancel(retry_wait)
                         continue
                     else:
                         logger.warning(f"LLM error on window {index+1}: {str(e)} — window failed after {attempt+1} attempts.")
@@ -342,15 +363,17 @@ class ClaimService:
             logger.warning(f"Transaction rolled back for transcript {transcript_id}.")
             return False
 
-    def extract_claims_from_transcripts_with_no_claims(self, tpm_limit: int = 8000) -> None:
+    def extract_claims_from_transcripts_with_no_claims(self, tpm_limit: int = None) -> None:
         """
         For each unprocessed transcript, extract claims and mark it done.
         Uses chunking/sliding window for long transcripts with TPM rate limiting per window.
         
         Args:
-            tpm_limit: Maximum tokens per minute (default 8000, conservative for Groq's 8000 limit)
+            tpm_limit: Maximum tokens per minute (default from GROQ_TPM_LIMIT env var, or 8000)
         """
-        logger.info("Starting claim extraction process for unprocessed transcripts.")
+        if tpm_limit is None:
+            tpm_limit = GROQ_TPM_LIMIT
+        logger.info(f"Starting claim extraction process for unprocessed transcripts. TPM limit: {tpm_limit}")
         try:
             conn = sqlite3.connect(DB_PATH)
             transcripts = conn.execute("""
@@ -372,11 +395,14 @@ class ClaimService:
         # Shared TPM tracking: list of (timestamp, token_count) tuples
         # This is passed to _extract_claims_with_llm for per-window rate limiting
         token_usage_log: list[tuple[float, int]] = []
-        max_completion_tokens = 1024
+        # Estimate for pre-request budget check. Actual tokens are tracked after each request.
+        # 2048 is conservative: typical claim responses are 500-1500 tokens.
+        max_completion_tokens = 2048
 
         processed = 0
         
         for transcript_id, video_id, transcript_text in transcripts:
+            raise_if_cancelled()
             windows_count = len(self._create_windows(transcript_text))
             logger.info(f"Processing transcript {transcript_id} (video: {video_id}, windows: {windows_count}). "
                        f"Progress: {processed}/{len(transcripts)}")
@@ -398,7 +424,7 @@ class ClaimService:
         logger.info(f"Claim extraction finished. Processed: {processed}, Total: {len(transcripts)}")
 
 
-def extract_claims_from_transcripts_with_no_claims(tpm_limit: int = 8000) -> None:
+def extract_claims_from_transcripts_with_no_claims(tpm_limit: int = None) -> None:
     """Extract claims from unprocessed transcripts with TPM rate limiting."""
     service = ClaimService()
     service.extract_claims_from_transcripts_with_no_claims(tpm_limit)

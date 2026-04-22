@@ -319,6 +319,54 @@ export async function getAdminStats() {
   return handleResponse(response);
 }
 
+/**
+ * POST /api/admin/collection/start
+ * Start a data collection job.
+ * @param {string} type - Job type: "full", "claims", "narratives", "comments", "analyze_comments"
+ * @param {number} limit - Video limit for full collection (default 1)
+ */
+export async function startCollectionJob(type, limit = 1) {
+  const response = await fetch(`${API_BASE}/admin/collection/start`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify({ type, limit }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * GET /api/admin/collection/status
+ * Get the current collection job status.
+ */
+export async function getCollectionStatus() {
+  const response = await fetch(`${API_BASE}/admin/collection/status`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
+/**
+ * POST /api/admin/collection/cancel
+ * Request cancellation for the current collection job.
+ */
+export async function cancelCollectionJob() {
+  const response = await fetch(`${API_BASE}/admin/collection/cancel`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+  return handleResponse(response);
+}
+
 // ---------------------------------------------------------------------------
 // AI Prompt Streaming API
 // ---------------------------------------------------------------------------

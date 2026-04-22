@@ -6,6 +6,7 @@ import re
 from Config import YOUTUBE_API
 from app.api.MetadataGetter import MetadataGetter
 from app.api.TranscriptGetter import TranscriptGetter
+from collection.job_control import raise_if_cancelled
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases', 'yip.db')
 logger = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ class VideosService:
         """
         video_id = video.get("video_id")
         logger.debug(f"Attempting to insert video with transcript: {video_id}")
+        raise_if_cancelled()
 
         try:
             transcript_text = TranscriptGetter().get_transcript_text_only(video_id)
@@ -121,6 +123,7 @@ class VideosService:
             return
 
         for channel_id in channel_ids:
+            raise_if_cancelled()
             logger.info(f"Fetching up to {limit} recent videos for channel: {channel_id}")
             try:
                 videos = metadata_getter.get_n_recent_videos_from(channel_id, limit)
@@ -130,6 +133,7 @@ class VideosService:
                 continue
 
             for video in videos:
+                raise_if_cancelled()
                 video["channel_id"] = channel_id
                 video_id = video.get("video_id")
 

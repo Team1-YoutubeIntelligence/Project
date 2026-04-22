@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from Config import YOUTUBE_API
 from app.api.MetadataGetter import MetadataGetter
+from collection.job_control import raise_if_cancelled, sleep_with_cancel
 
 logger = logging.getLogger(__name__)
 
@@ -51,17 +52,18 @@ class CommentService:
 
     def _rate_limit_delay(self):
         """Enforce minimum delay between API requests."""
-        time.sleep(REQUEST_DELAY_SECONDS)
+        sleep_with_cancel(REQUEST_DELAY_SECONDS)
         self._request_count += 1
         # Every 50 requests, add an extra pause to stay safe
         if self._request_count % 50 == 0:
             elapsed = time.time() - self._start_time
             logger.info(f"  Rate limiter: {self._request_count} API calls in {elapsed:.1f}s")
-            time.sleep(2.0)
+            sleep_with_cancel(2.0)
 
     def _fetch_with_retry(self, video_id: str) -> list[dict]:
         """Fetch comments with exponential backoff retry."""
         for attempt in range(MAX_RETRIES):
+            raise_if_cancelled()
             try:
                 self._rate_limit_delay()
                 comments = self.metadata_getter.get_video_comments(
@@ -78,12 +80,12 @@ class CommentService:
                 if "quotaExceeded" in error_str or "rateLimitExceeded" in error_str:
                     wait = BASE_BACKOFF_SECONDS * (4 ** attempt)
                     logger.warning(f"  Rate limited on {video_id}, waiting {wait:.0f}s (attempt {attempt + 1}/{MAX_RETRIES})")
-                    time.sleep(wait)
+                    sleep_with_cancel(wait)
                     continue
                 # Other errors — standard exponential backoff
                 wait = BASE_BACKOFF_SECONDS * (2 ** attempt)
                 logger.warning(f"  Error fetching comments for {video_id}: {e} — retrying in {wait:.1f}s (attempt {attempt + 1}/{MAX_RETRIES})")
-                time.sleep(wait)
+                sleep_with_cancel(wait)
 
         logger.error(f"  Failed to fetch comments for {video_id} after {MAX_RETRIES} attempts.")
         return []
@@ -160,6 +162,7 @@ class CommentService:
         """
         title_display = video_title[:50] if video_title else video_id
         logger.info(f"Processing video: '{title_display}' ({video_id})")
+        raise_if_cancelled()
         
         comments = self._fetch_with_retry(video_id)
         if not comments:
@@ -219,6 +222,7 @@ class CommentService:
         
         success_count = 0
         for i, (video_id, title) in enumerate(videos):
+            raise_if_cancelled()
             if i > 0 and i % BATCH_SIZE == 0:
                 logger.info(f"Progress: {i}/{total_videos} videos processed ({success_count} successful).")
 
@@ -246,6 +250,7 @@ class CommentService:
 
         success_count = 0
         for i, (video_id, title) in enumerate(videos):
+            raise_if_cancelled()
             if i > 0 and i % BATCH_SIZE == 0:
                 logger.info(f"Backfill Progress: {i}/{total} videos processed ({success_count} successful).")
 

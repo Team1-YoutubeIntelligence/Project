@@ -1589,3 +1589,313 @@
     display: none;
   }
 }
+
+/* ================================================================
+   COLLECTION CONTROLS
+   ================================================================ */
+
+.collection-controls-card {
+  border: 2px solid var(--border-primary);
+}
+
+.collection-controls-card .admin-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.collection-status-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.collection-status-badge.idle {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.collection-status-badge.running {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  animation: pulse-badge 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-badge {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+/* Current Job Status */
+.collection-job-status {
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border-secondary);
+}
+
+.collection-job-status.running {
+  background: linear-gradient(135deg, var(--warning-bg), rgba(255, 193, 7, 0.1));
+  border-color: var(--warning-text);
+}
+
+.collection-job-status.completed {
+  background: linear-gradient(135deg, var(--success-bg), rgba(40, 167, 69, 0.1));
+  border-color: var(--success-text);
+}
+
+.collection-job-status.failed {
+  background: linear-gradient(135deg, var(--danger-bg), rgba(220, 53, 69, 0.1));
+  border-color: var(--danger-text);
+}
+
+.job-status-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.job-status-icon {
+  font-size: 24px;
+}
+
+.job-status-type {
+  font-size: 16px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.job-status-state {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.job-status-state.running {
+  background: var(--warning-text);
+  color: white;
+}
+
+.job-status-state.completed {
+  background: var(--success-text);
+  color: white;
+}
+
+.job-status-state.failed {
+  background: var(--danger-text);
+  color: white;
+}
+
+.job-status-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.job-status-error {
+  margin-top: 12px;
+  padding: 10px;
+  background: rgba(220, 53, 69, 0.15);
+  border-radius: 4px;
+  color: var(--danger-text);
+  font-size: 13px;
+}
+
+/* Collection Error Banner */
+.collection-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-text);
+  border-radius: 6px;
+  margin-bottom: 16px;
+  color: var(--danger-text);
+}
+
+.collection-error button {
+  background: none;
+  border: none;
+  color: var(--danger-text);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px 8px;
+}
+
+.collection-error button:hover {
+  background: rgba(220, 53, 69, 0.2);
+  border-radius: 4px;
+}
+
+/* Collection Jobs Grid */
+.collection-jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.collection-job-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-secondary);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.2s ease;
+}
+
+.collection-job-card:hover:not(.disabled) {
+  border-color: var(--border-primary);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.collection-job-card.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.collection-job-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.collection-job-icon {
+  font-size: 24px;
+}
+
+.collection-job-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.collection-job-description {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: 16px;
+  flex: 1;
+}
+
+.collection-job-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.collection-job-options label {
+  color: var(--text-secondary);
+}
+
+.collection-job-options input {
+  width: 60px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-secondary);
+  border-radius: 4px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.collection-job-options input:focus {
+  outline: none;
+  border-color: var(--border-primary);
+}
+
+.collection-job-btn {
+  padding: 12px 16px;
+  background: linear-gradient(135deg, var(--primary-color), var(--primary-hover));
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.collection-job-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(66, 153, 225, 0.4);
+}
+
+.collection-job-btn:disabled {
+  background: var(--border-secondary);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.collection-job-btn.starting {
+  background: var(--warning-text);
+}
+
+.collection-cancel-row {
+  margin: 0 0 16px;
+}
+
+.collection-cancel-btn {
+  background: linear-gradient(135deg, #b42318, #d92d20);
+}
+
+.collection-cancel-btn:hover:not(:disabled) {
+  box-shadow: 0 4px 12px rgba(217, 45, 32, 0.35);
+}
+
+.collection-job-btn .btn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+/* Collection Info */
+.collection-info {
+  margin-top: 20px;
+  padding: 16px;
+  background: var(--info-bg);
+  border-radius: 8px;
+  border-left: 4px solid var(--info-text);
+}
+
+.collection-info p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.collection-info strong {
+  color: var(--text-primary);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .collection-jobs-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .job-status-details {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
