@@ -45,7 +45,7 @@ export default function LandingPage({ onEnter }) {
         <div className="lp-nav-inner">
           <div className="lp-brand" onClick={scrollToTop} style={{cursor:"pointer"}} title="Back to top">
             <span className="lp-brand-icon">◆</span>
-            <span className="lp-brand-name">YIP</span>
+            <span className="lp-brand-name">BRANDSAFE</span>
             <span className="lp-brand-sub">YouTube Intelligence Platform</span>
           </div>
           <nav className="lp-nav-links">
@@ -75,8 +75,7 @@ export default function LandingPage({ onEnter }) {
               </>
             ) : (
               <>
-                <button className="lp-btn-ghost" onClick={() => setShowAuthModal(true)}>Sign In</button>
-                <button className="lp-btn-primary" onClick={() => setShowAuthModal(true)}>Get Started</button>
+                <button className="lp-btn-primary" onClick={() => setShowAuthModal(true)}>Sign In</button>
               </>
             )}
           </div>
@@ -101,9 +100,6 @@ export default function LandingPage({ onEnter }) {
               Go to Dashboard
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </button>
-            <button className="lp-btn-outline lp-btn-lg" onClick={() => setShowSignUp(true)}>
-              Create Account
-            </button>
           </div>
           <div className="lp-hero-stats">
             <div className="lp-stat"><span className="lp-stat-num">10K+</span><span className="lp-stat-label">Videos Analyzed</span></div>
@@ -116,37 +112,56 @@ export default function LandingPage({ onEnter }) {
       </section>
 
       {/* ── FEATURED VIDEOS ────────────────────────────────── */}
-      <section className="lp-section lp-videos" id="features">
+      <section className="lp-section lp-videos" id="tutorials">
         <div className="lp-section-inner">
           <div className="lp-section-header">
-            <p className="lp-section-label">Featured Channels</p>
-            <h2 className="lp-section-title">See it in action</h2>
+            <p className="lp-section-label">Getting started</p>
+            <h2 className="lp-section-title">See BRANDSAFE in action</h2>
             <p className="lp-section-desc">
-              YIP has already analyzed thousands of videos across tech, news, and culture channels.
+              Watch these quick tutorials to learn how to navigate the dashboard, explore narratives, and leverage our AI insights.
             </p>
           </div>
           <div className="lp-video-grid">
             {[
-              { ch: "Linus Tech Tips", tag: "Tech",    claims: 214, sentiment: "Mixed",    risk: "Low",    initial: "L" },
-              { ch: "MKBHD",          tag: "Tech",    claims: 178, sentiment: "Positive",  risk: "Low",    initial: "M" },
-              { ch: "Morning Brew",   tag: "News",    claims: 302, sentiment: "Neutral",   risk: "Medium", initial: "B" },
+              { 
+                title: "Dashboard overview",
+                desc: "Learn how to search for youtube channels, be greeted by the starting page and overlooking the features",
+                videoSrc: "https://www.youtube.com/embed/ZFKRo6-WrP0",
+                duration: "1:11"
+              },
+              { 
+                title: "Narrative overview",
+                desc: "Learn how to search for and find common narratives gathered from the clustered claims",
+                videoSrc: "https://www.youtube.com/embed/BEndMY5UDCY",
+                duration: "0:33"
+              },
+              { 
+                title: "AI insight overview",
+                desc: "Learn how to use our AI insight feature to ask questions about gathered narratives, claims, or a specific youtube chanelle and more",
+                videoSrc: "https://www.youtube.com/embed/faIhUg49uxM",
+                duration: "0:34"
+              },
             ].map((v) => (
-              <div className="lp-video-card" key={v.ch}>
-                <div className="lp-video-thumb">
-                  <div className="lp-video-play">▶</div>
-                  <span className="lp-video-tag">{v.tag}</span>
+              <div className="lp-video-card" key={v.title}>
+                <div className="lp-video-thumb" style={{ padding: 0, overflow: 'hidden' }}>
+                  <iframe 
+                    src ={v.videoSrc} 
+                    title = {v.title} 
+                    style = {{ width: '100%', height: '100%', border: 'none' }}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  > 
+                  </iframe>
                 </div>
                 <div className="lp-video-info">
-                  <div className="lp-video-ch-row">
-                    <div className="lp-video-avatar">{v.initial}</div>
+                  <div className="lp-video-title-row">
                     <div>
-                      <div className="lp-video-chname">{v.ch}</div>
-                      <div className="lp-video-meta">{v.claims} claims extracted</div>
+                      <div className="lp-video-title">{v.title}</div>
+                      <div className="lp-video-description">{v.desc}</div>
                     </div>
                   </div>
                   <div className="lp-video-chips">
-                    <span className={`lp-chip lp-chip-sent-${v.sentiment.toLowerCase()}`}>{v.sentiment}</span>
-                    <span className={`lp-chip lp-chip-risk-${v.risk.toLowerCase()}`}>Risk: {v.risk}</span>
+                    <span className="lp-chip lp-chip-sent-neutral">{v.duration}</span>
                   </div>
                 </div>
               </div>
@@ -221,7 +236,7 @@ export default function LandingPage({ onEnter }) {
               <div className="lp-mini-dash">
                 <div className="lp-mini-dash-header">
                   <div className="lp-mini-dot red"/><div className="lp-mini-dot yellow"/><div className="lp-mini-dot green"/>
-                  <span className="lp-mini-dash-title">YIP Dashboard</span>
+                  <span className="lp-mini-dash-title">BRANDSAFE Dashboard</span>
                 </div>
                 <div className="lp-mini-stats">
                   <div className="lp-mini-stat"><div className="lp-mini-stat-val">247</div><div className="lp-mini-stat-lbl">Claims</div></div>
@@ -249,7 +264,7 @@ export default function LandingPage({ onEnter }) {
           <div className="lp-footer-brand">
             <div className="lp-footer-logo">
               <span className="lp-brand-icon">◆</span>
-              <span className="lp-brand-name">YIP</span>
+              <span className="lp-brand-name">BRANDSAFE</span>
             </div>
             <p className="lp-footer-tagline">AI-powered YouTube intelligence.<br/>Built at UT Dallas.</p>
           </div>
@@ -260,22 +275,12 @@ export default function LandingPage({ onEnter }) {
               <a href="#how-it-works">How It Works</a>
               <a href="#" onClick={(e) => { e.preventDefault(); goToDashboard(); }}>Dashboard</a>
             </div>
-            <div className="lp-footer-col">
-              <div className="lp-footer-col-title">Analysis</div>
-              <a href="#">Claims</a>
-              <a href="#">Narratives</a>
-              <a href="#">Sentiment</a>
-            </div>
-            <div className="lp-footer-col">
-              <div className="lp-footer-col-title">Team</div>
-              <a href="#">About</a>
-              <a href="#">Contact</a>
-              <a href="#">UTD CS</a>
-            </div>
+
+
           </div>
         </div>
         <div className="lp-footer-bottom">
-          <span>© {new Date().getFullYear()} YIP · Team 1, UT Dallas. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} BRANDSAFE · Team 1, UT Dallas. All rights reserved.</span>
           <div className="lp-footer-legal">
             <a href="#">Privacy</a>
             <a href="#">Terms</a>
@@ -371,7 +376,7 @@ function LandingAuthModal({ onClose, onSuccess, goToDashboard }) {
         <div className="lp-modal-header">
           <span className="lp-brand-icon" style={{fontSize:"22px"}}>◆</span>
           <h3>{mode === "login" ? "Welcome Back" : "Create Account"}</h3>
-          <p>{mode === "login" ? "Sign in to your YIP account" : "Join the YouTube Intelligence Platform"}</p>
+          <p>{mode === "login" ? "Sign in to your BRANDSAFE account" : "Join BRANDSAFE"}</p>
         </div>
 
         <form className="lp-modal-form" onSubmit={handleSubmit}>
