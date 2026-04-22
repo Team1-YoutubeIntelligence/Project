@@ -121,5 +121,6 @@ CREATE TABLE IF NOT EXISTS users (
                                       username TEXT UNIQUE NOT NULL,
                                       email TEXT UNIQUE,
                                       password_hash TEXT NOT NULL,
-                                      created_at TEXT DEFAULT (datetime('now'))
+                                      created_at TEXT DEFAULT (datetime('now')),
+                                      is_admin BOOLEAN DEFAULT 0
     );
