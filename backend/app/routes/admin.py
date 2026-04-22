@@ -9,7 +9,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request
 
 from app.database import get_db
-from app.routes.auth import require_auth
+from app.routes.auth import require_admin
 from collection.job_control import (
     CollectionCancelledError,
     clear_cancel_request,
@@ -98,7 +98,7 @@ COLLECTION_LOG_PATH = os.path.join(
 
 
 @admin_bp.get("/api/admin/pipeline-status")
-@require_auth
+@require_admin
 def get_pipeline_status(user_id, username):
     """
     GET /api/admin/pipeline-status
@@ -191,7 +191,7 @@ def get_pipeline_status(user_id, username):
 
 
 @admin_bp.get("/api/admin/pending-claims")
-@require_auth
+@require_admin
 def get_pending_claims(user_id, username):
     """
     GET /api/admin/pending-claims
@@ -255,7 +255,7 @@ def get_pending_claims(user_id, username):
 
 
 @admin_bp.get("/api/admin/pending-narratives")
-@require_auth
+@require_admin
 def get_pending_narratives(user_id, username):
     """
     GET /api/admin/pending-narratives
@@ -321,7 +321,7 @@ def get_pending_narratives(user_id, username):
 
 
 @admin_bp.get("/api/admin/recent-claims")
-@require_auth
+@require_admin
 def get_recent_claims(user_id, username):
     """
     GET /api/admin/recent-claims
@@ -381,7 +381,7 @@ def get_recent_claims(user_id, username):
 
 
 @admin_bp.get("/api/admin/collection-logs")
-@require_auth
+@require_admin
 def get_collection_logs(user_id, username):
     """
     GET /api/admin/collection-logs
@@ -478,7 +478,7 @@ def parse_log_line(line: str) -> dict:
 
 
 @admin_bp.get("/api/admin/stats")
-@require_auth
+@require_admin
 def get_admin_stats(user_id, username):
     """
     GET /api/admin/stats
@@ -606,7 +606,7 @@ def _run_collection_in_thread(job_type: str, limit: int = 1):
 
 
 @admin_bp.post("/api/admin/collection/start")
-@require_auth
+@require_admin
 def start_collection_job(user_id, username):
     """
     POST /api/admin/collection/start
@@ -661,7 +661,7 @@ def start_collection_job(user_id, username):
 
 
 @admin_bp.get("/api/admin/collection/status")
-@require_auth
+@require_admin
 def get_collection_status(user_id, username):
     """
     GET /api/admin/collection/status
@@ -672,7 +672,7 @@ def get_collection_status(user_id, username):
 
 
 @admin_bp.post("/api/admin/collection/cancel")
-@require_auth
+@require_admin
 def cancel_collection_job(user_id, username):
     """
     POST /api/admin/collection/cancel

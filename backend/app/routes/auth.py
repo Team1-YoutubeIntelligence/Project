@@ -68,6 +68,26 @@ def require_auth(f):
     return decorated
 
 
+def require_admin(f):
+    """Decorator to require admin privileges on a route."""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        user_id, username = get_current_user()
+        if not user_id:
+            return jsonify({"error": "Authentication required"}), 401
+        conn = get_db()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT is_admin FROM users WHERE id = ?", (user_id,))
+            row = cur.fetchone()
+            if not row or not row["is_admin"]:
+                return jsonify({"error": "Admin privileges required"}), 403
+        finally:
+            conn.close()
+        return f(user_id=user_id, username=username, *args, **kwargs)
+    return decorated
+
+
 @auth_bp.post("/api/auth/register")
 def register():
     """
@@ -101,10 +121,14 @@ def register():
         if cur.fetchone():
             return jsonify({"error": "Username already taken"}), 409
         
+        # Determine if this is the first user (auto-grant admin)
+        cur.execute("SELECT COUNT(*) FROM users")
+        is_first_user = cur.fetchone()[0] == 0
+
         # Insert new user
         cur.execute(
-            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
-            (username, password_hash)
+            "INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, ?)",
+            (username, password_hash, 1 if is_first_user else 0)
         )
         conn.commit()
         user_id = cur.lastrowid
@@ -119,6 +143,7 @@ def register():
             "user": {
                 "id": user_id,
                 "username": username,
+                "is_admin": bool(is_first_user),
             }
         }), 201
         
@@ -152,7 +177,7 @@ def login():
         cur = conn.cursor()
         
         # Find user by username (case-insensitive)
-        cur.execute("SELECT id, username, password_hash FROM users WHERE LOWER(username) = LOWER(?)", (username,))
+        cur.execute("SELECT id, username, password_hash, is_admin FROM users WHERE LOWER(username) = LOWER(?)", (username,))
         row = cur.fetchone()
         
         if not row:
@@ -174,6 +199,7 @@ def login():
             "user": {
                 "id": user["id"],
                 "username": user["username"],
+                "is_admin": bool(user["is_admin"]),
             }
         }), 200
         
@@ -211,7 +237,7 @@ def me():
     conn = get_db()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT id, username, created_at FROM users WHERE id = ?", (user_id,))
+        cur.execute("SELECT id, username, is_admin, created_at FROM users WHERE id = ?", (user_id,))
         row = cur.fetchone()
         
         if not row:
@@ -222,6 +248,7 @@ def me():
             "user": {
                 "id": user["id"],
                 "username": user["username"],
+                "is_admin": bool(user["is_admin"]),
                 "created_at": user["created_at"],
             }
         }), 200
@@ -229,5 +256,63 @@ def me():
     except Exception as e:
         logger.exception("Error fetching user")
         return jsonify({"error": "Failed to fetch user", "detail": str(e)}), 500
+    finally:
+        conn.close()
+
+
+@auth_bp.post("/api/auth/transfer-admin")
+def transfer_admin():
+    """
+    POST /api/auth/transfer-admin
+    Header: Authorization: Bearer <token>  (must be current admin)
+    Body: { "username": "..." }
+    Transfers admin status from the current admin to the target user.
+    Only one admin is allowed at any time.
+    """
+    user_id, username = get_current_user()
+    if not user_id:
+        return jsonify({"error": "Authentication required"}), 401
+
+    body = request.get_json(silent=True)
+    if not body:
+        return jsonify({"error": "Request body must be valid JSON"}), 400
+
+    target_username = (body.get("username") or "").strip()
+    if not target_username:
+        return jsonify({"error": "target username is required"}), 400
+
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+
+        # Verify caller is admin
+        cur.execute("SELECT is_admin FROM users WHERE id = ?", (user_id,))
+        caller = cur.fetchone()
+        if not caller or not caller["is_admin"]:
+            return jsonify({"error": "Admin privileges required"}), 403
+
+        # Find target user
+        cur.execute("SELECT id, username FROM users WHERE LOWER(username) = LOWER(?)", (target_username,))
+        target = cur.fetchone()
+        if not target:
+            return jsonify({"error": "Target user not found"}), 404
+
+        if target["id"] == user_id:
+            return jsonify({"error": "You are already the admin"}), 400
+
+        # Transfer: revoke current admin, grant to target (single transaction)
+        cur.execute("UPDATE users SET is_admin = 0 WHERE id = ?", (user_id,))
+        cur.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (target["id"],))
+        conn.commit()
+
+        logger.info(f"Admin transferred from {username} (id={user_id}) to {target['username']} (id={target['id']})")
+
+        return jsonify({
+            "message": f"Admin rights transferred to {target['username']}"
+        }), 200
+
+    except Exception as e:
+        logger.exception("Error transferring admin")
+        return jsonify({"error": "Transfer failed", "detail": str(e)}), 500
     finally:
         conn.close()
