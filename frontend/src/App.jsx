@@ -35,10 +35,8 @@ const NAV_ITEMS = [
   { id: "claims", label: "Claims", icon: "⚠" },
   { id: "sentiment", label: "Sentiment", icon: "🎯" },
   { id: "narratives", label: "Narratives", icon: "🧭" },
-  { id: "trends", label: "Trends", icon: "📈" },
   { id: "brand-safety", label: "Brand Safety", icon: "🛡" },
   { id: "ai-prompt",  label: "AI Insights", icon: "◆"  },
-  { id: "settings", label: "Settings", icon: "⚙" },
 ];
 
 /* ================================================================
@@ -129,8 +127,6 @@ export default function App() {
         return <SentimentAnalysisPage {...shared} />;
       case "narratives":
         return <NarrativesPage initialQuery={narrativeQuery} />;
-      case "trends":
-        return <PlaceholderPage title="Trend Detection" icon="📈" desc="This section will show temporal discussion patterns, claim frequency over time, and peak detection across analyzed channels." />;
       case "brand-safety":
         return <BrandSafetyPage {...shared} />;
       case "ai-prompt":
@@ -138,8 +134,6 @@ export default function App() {
           onGoToNarratives={(query) => { setNarrativeQuery(query); setActiveSection("narratives"); }}
           onGoToChannel={(channelName) => { setChannelInput(channelName); setActiveSection("sentiment"); handleAnalyze(channelName); }}
         />;
-      case "settings":
-        return <PlaceholderPage title="Settings" icon="⚙" desc="Configuration options for API keys, analysis parameters, risk thresholds, and notification preferences." />;
       default:
         return null;
     }
@@ -319,6 +313,10 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
   const channel = result?.channel;
   const videos = result?.videos || [];
 
+  const CLAIMS_PAGE_SIZE = 20;
+  const [claimsSearch, setClaimsSearch] = useState("");
+  const [claimsVisible, setClaimsVisible] = useState(CLAIMS_PAGE_SIZE);
+
   const allClaims = useMemo(() => {
     const arr = [];
     for (const v of videos) {
@@ -328,6 +326,19 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
     }
     return arr;
   }, [videos]);
+
+  const filteredClaims = useMemo(() => {
+    const q = claimsSearch.trim().toLowerCase();
+    if (!q) return allClaims;
+    return allClaims.filter(c =>
+      (c.video_title || "").toLowerCase().includes(q)
+    );
+  }, [allClaims, claimsSearch]);
+
+  useEffect(() => { setClaimsVisible(CLAIMS_PAGE_SIZE); }, [claimsSearch, result]);
+
+  const visibleClaims = filteredClaims.slice(0, claimsVisible);
+  const hasMoreClaims = claimsVisible < filteredClaims.length;
 
   const allNarratives = useMemo(() => {
     const map = new Map();
@@ -443,10 +454,34 @@ function DashboardPage({ channelInput, setChannelInput, result, loading, error, 
                   <div><h3>Claims Analysis</h3><p>Extracted factual statements</p></div>
                   <div className="claims-total">{allClaims.length}<span>Total Claims</span></div>
                 </div>
-                {allClaims.length === 0
-                    ? <p className="empty-state">No claims found for this channel.</p>
-                    : allClaims.map((claim, i) => <ClaimItem key={claim.id || i} claim={claim} />)
+                <div className="claims-search-row">
+                  <input
+                    className="claims-search-input"
+                    type="text"
+                    placeholder="Search by video title..."
+                    value={claimsSearch}
+                    onChange={e => setClaimsSearch(e.target.value)}
+                  />
+                  {claimsSearch && (
+                    <span className="claims-search-count">
+                      {filteredClaims.length} result{filteredClaims.length !== 1 ? "s" : ""}
+                    </span>
+                  )}
+                </div>
+                {filteredClaims.length === 0
+                    ? <p className="empty-state">{claimsSearch ? "No claims match that video." : "No claims found for this channel."}</p>
+                    : visibleClaims.map((claim, i) => <ClaimItem key={claim.id || i} claim={claim} />)
                 }
+                {hasMoreClaims && (
+                  <div className="claims-load-more-row">
+                    <button
+                      className="claims-load-more-btn"
+                      onClick={() => setClaimsVisible(v => v + CLAIMS_PAGE_SIZE)}
+                    >
+                      Load more ({filteredClaims.length - claimsVisible} remaining)
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Narratives */}
