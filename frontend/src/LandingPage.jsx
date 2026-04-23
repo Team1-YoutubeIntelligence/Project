@@ -11,6 +11,19 @@ export default function LandingPage({ onEnter }) {
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
   useEffect(() => { document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light"); }, [darkMode]);
 
+//This is for the landing page stats, videos analyzed and claims extracted. It fetches from the backend /api/stats endpoint
+  const [stats, setStats] = useState({ videos: '10K+', claims: '500K+' });
+  useEffect(() => {
+    fetch('/api/stats')
+      .then(res => res.json())
+      .then(data => {
+        const fmt = n => n >= 1000000 ? (n/1000000).toFixed(1)+'M+' : n >= 1000 ? (n/1000).toFixed(1)+'K+' : n+'';
+        setStats({ videos: fmt(data.videos), claims: fmt(data.claims) });
+      })
+      .catch(() => {});
+  }, []);
+//End here
+
   const toggleDark = () => {
     setDarkMode(prev => {
       const next = !prev;
@@ -102,9 +115,9 @@ export default function LandingPage({ onEnter }) {
             </button>
           </div>
           <div className="lp-hero-stats">
-            <div className="lp-stat"><span className="lp-stat-num">10K+</span><span className="lp-stat-label">Videos Analyzed</span></div>
+            <div className="lp-stat"><span className="lp-stat-num">{stats.videos}</span><span className="lp-stat-label">Videos Analyzed</span></div>
             <div className="lp-stat-divider"/>
-            <div className="lp-stat"><span className="lp-stat-num">500K+</span><span className="lp-stat-label">Claims Extracted</span></div>
+            <div className="lp-stat"><span className="lp-stat-num">{stats.claims}</span><span className="lp-stat-label">Claims Extracted</span></div>
             <div className="lp-stat-divider"/>
             <div className="lp-stat"><span className="lp-stat-num">98%</span><span className="lp-stat-label">Accuracy Rate</span></div>
           </div>
