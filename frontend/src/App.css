@@ -1002,6 +1002,7 @@ input  { font-family: var(--font); color: var(--text); }
 
 .table-wrapper {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -1010,6 +1011,7 @@ input  { font-family: var(--font); color: var(--text); }
 
 .claims-table {
   width: 100%;
+  min-width: 700px;
   border-collapse: collapse;
   font-size: 0.85rem;
 }
@@ -1390,6 +1392,11 @@ input  { font-family: var(--font); color: var(--text); }
   margin-left: 0;
   margin-right: 0;
   text-align: left;
+}
+
+/* Allow horizontal scrolling on the table even inside the preview */
+.nar-preview-section .mock-table-wrapper {
+  pointer-events: auto;
 }
 
 .nar-preview-label {
@@ -2880,6 +2887,7 @@ input  { font-family: var(--font); color: var(--text); }
 /* Wrapper that constrains mock table width to avoid overflow */
 .mock-table-wrapper {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: var(--r-lg);
   border: 1px solid var(--border);
 }
