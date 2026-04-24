@@ -24,6 +24,8 @@ import json
 import math
 import logging
 import sqlite3
+import time
+from datetime import datetime, timezone
 from flask import Blueprint, jsonify
 from app.database import get_db
 
@@ -504,6 +506,239 @@ def _compute_composite_risk(avg_tox, controversy_score, audience_score,
 
 
 # ---------------------------------------------------------------------------
+# Snapshot storage for historical trends & benchmarking
+# ---------------------------------------------------------------------------
+
+def _ensure_snapshot_table(conn):
+    """Create the snapshots table if it doesn't exist."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS brand_safety_snapshots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            channel_id TEXT NOT NULL,
+            assessed_at TEXT NOT NULL,
+            composite_score INTEGER NOT NULL,
+            controversy_score INTEGER NOT NULL,
+            audience_health_score INTEGER,
+            consistency_score INTEGER,
+            toxicity_ceiling REAL NOT NULL,
+            avg_toxicity REAL NOT NULL,
+            total_claims INTEGER NOT NULL,
+            UNIQUE(channel_id, assessed_at)
+        )
+    """)
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_bss_channel
+        ON brand_safety_snapshots(channel_id, assessed_at DESC)
+    """)
+    conn.commit()
+
+
+def _save_snapshot(channel_id, composite_score, controversy_score,
+                   audience_score, consistency_score, tox_ceiling,
+                   avg_tox, total_claims, conn):
+    """Store a point-in-time snapshot for trending and benchmarking."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        conn.execute("""
+            INSERT OR REPLACE INTO brand_safety_snapshots
+                (channel_id, assessed_at, composite_score, controversy_score,
+                 audience_health_score, consistency_score, toxicity_ceiling,
+                 avg_toxicity, total_claims)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (channel_id, today, composite_score, controversy_score,
+              audience_score, consistency_score, tox_ceiling, avg_tox,
+              total_claims))
+        conn.commit()
+    except Exception:
+        logger.debug("[BrandSafety] Snapshot save skipped (non-critical)")
+
+
+def _fetch_trend(channel_id, conn, limit=10):
+    """Return the last N snapshots for this channel, newest first."""
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT assessed_at, composite_score, controversy_score,
+               audience_health_score, consistency_score, toxicity_ceiling
+        FROM brand_safety_snapshots
+        WHERE channel_id = ?
+        ORDER BY assessed_at DESC
+        LIMIT ?
+    """, (channel_id, limit))
+    return [dict(r) for r in cur.fetchall()]
+
+
+def _compute_benchmarks(channel_id, composite_score, controversy_score,
+                        audience_score, consistency_score, tox_ceiling, conn):
+    """
+    Compute percentile ranks for this channel vs all assessed channels.
+    Returns percentile (0-100) for each metric: e.g. 78 means riskier
+    than 78% of assessed creators.
+    """
+    cur = conn.cursor()
+    # Get latest snapshot per channel (excluding this one, then we'll add it)
+    cur.execute("""
+        SELECT channel_id,
+               composite_score, controversy_score,
+               audience_health_score, consistency_score, toxicity_ceiling
+        FROM brand_safety_snapshots s1
+        WHERE assessed_at = (
+            SELECT MAX(assessed_at) FROM brand_safety_snapshots s2
+            WHERE s2.channel_id = s1.channel_id
+        )
+    """)
+    rows = [dict(r) for r in cur.fetchall()]
+
+    total = len(rows)
+    if total < 2:
+        return None  # Not enough data to benchmark
+
+    def pct_rank(metric_key, this_val, higher_is_riskier=True):
+        vals = [float(r.get(metric_key) or 0) for r in rows if r.get(metric_key) is not None]
+        if not vals:
+            return None
+        if higher_is_riskier:
+            below = sum(1 for v in vals if v < this_val)
+        else:
+            below = sum(1 for v in vals if v > this_val)
+        return round(below / len(vals) * 100)
+
+    return {
+        "total_channels_assessed": total,
+        "composite_percentile": pct_rank("composite_score", composite_score),
+        "controversy_percentile": pct_rank("controversy_score", controversy_score),
+        "audience_health_percentile": pct_rank("audience_health_score",
+                                                audience_score if audience_score is not None else 50,
+                                                higher_is_riskier=False),
+        "consistency_percentile": pct_rank("consistency_score",
+                                           consistency_score if consistency_score is not None else 50,
+                                           higher_is_riskier=False),
+        "toxicity_ceiling_percentile": pct_rank("toxicity_ceiling", tox_ceiling),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Per-video risk breakdown
+# ---------------------------------------------------------------------------
+
+def _compute_per_video_risk(claims: list[dict]) -> list[dict]:
+    """
+    Aggregate claims by video to show which specific videos are safest
+    vs riskiest for sponsorship placement.
+    """
+    video_map = {}
+    for c in claims:
+        vid = c.get("video_id", "")
+        if vid not in video_map:
+            video_map[vid] = {
+                "video_id": vid,
+                "title": c.get("video_title", "Unknown"),
+                "view_count": c.get("view_count", 0),
+                "published_at": c.get("published_at", ""),
+                "toxicities": [],
+                "sentiments": [],
+                "claim_count": 0,
+            }
+        entry = video_map[vid]
+        entry["toxicities"].append(float(c.get("toxicity") or 0))
+        entry["sentiments"].append(float(c.get("sentiment") or 0))
+        entry["claim_count"] += 1
+
+    results = []
+    for entry in video_map.values():
+        avg_tox = sum(entry["toxicities"]) / len(entry["toxicities"])
+        max_tox = max(entry["toxicities"])
+        avg_sent = sum(entry["sentiments"]) / len(entry["sentiments"])
+        sent_std = _std_dev(entry["sentiments"]) if len(entry["sentiments"]) >= 2 else 0
+
+        # Risk classification per video
+        if avg_tox > 0.35 or max_tox > 0.6:
+            risk_level = "High"
+            verdict = "Avoid"
+        elif avg_tox > 0.20 or sent_std > 0.3:
+            risk_level = "Moderate"
+            verdict = "Caution"
+        else:
+            risk_level = "Low"
+            verdict = "Safe"
+
+        results.append({
+            "video_id": entry["video_id"],
+            "title": entry["title"],
+            "view_count": entry["view_count"],
+            "published_at": entry["published_at"],
+            "claim_count": entry["claim_count"],
+            "avg_toxicity": round(avg_tox, 4),
+            "max_toxicity": round(max_tox, 4),
+            "avg_sentiment": round(avg_sent, 4),
+            "sentiment_volatility": round(sent_std, 4),
+            "risk_level": risk_level,
+            "verdict": verdict,
+        })
+
+    # Sort: high risk first, then by view count descending
+    results.sort(key=lambda x: (
+        {"High": 0, "Moderate": 1, "Low": 2}[x["risk_level"]],
+        -(x["view_count"] or 0)
+    ))
+    return results
+
+
+# ---------------------------------------------------------------------------
+# Financial risk estimation
+# ---------------------------------------------------------------------------
+
+def _estimate_financial_risk(subscriber_count, composite_score, avg_tox,
+                             controversy_score, total_claims):
+    """
+    Simple financial risk model for advertiser context.
+    Estimates negative impression exposure based on audience size and risk.
+
+    This is a directional model, not actuarial — the point is to translate
+    percentages into numbers a CFO/CMO can act on.
+    """
+    subs = subscriber_count or 0
+    if subs == 0:
+        return None
+
+    # Estimate avg views per video (~5-15% of subscribers for active channels)
+    est_views_per_video = subs * 0.08
+
+    # Estimate negative-sentiment impression share
+    neg_impression_rate = (composite_score / 100) * 0.3  # 30% of risk becomes neg impressions
+    est_negative_impressions = round(est_views_per_video * neg_impression_rate)
+
+    # Estimate brand-adjacent controversy probability over a 6-month deal
+    # Higher controversy = higher chance one video goes viral negatively
+    controversy_event_probability = min(controversy_score / 100, 0.95)
+
+    # CPM-based cost estimate for a brand safety incident
+    # Industry average: a controversy costs ~3-10x the sponsorship CPM in damage
+    incident_cpm_multiplier = 5
+    est_cpm = 12.0  # average YouTube CPM in dollars
+    est_incident_cost_per_1k = est_cpm * incident_cpm_multiplier
+    est_max_exposure = round(est_negative_impressions / 1000 * est_incident_cost_per_1k)
+
+    # Risk tier
+    if composite_score < 25:
+        risk_tier = "Minimal"
+    elif composite_score < 50:
+        risk_tier = "Manageable"
+    elif composite_score < 75:
+        risk_tier = "Significant"
+    else:
+        risk_tier = "Critical"
+
+    return {
+        "risk_tier": risk_tier,
+        "estimated_views_per_video": round(est_views_per_video),
+        "estimated_negative_impressions": est_negative_impressions,
+        "controversy_event_probability": round(controversy_event_probability * 100),
+        "estimated_max_exposure_usd": est_max_exposure,
+        "model_note": "Directional estimate based on subscriber count, composite risk score, and industry CPM averages. Not a financial guarantee.",
+    }
+
+
+# ---------------------------------------------------------------------------
 # Route
 # ---------------------------------------------------------------------------
 
@@ -511,6 +746,9 @@ def _compute_composite_risk(avg_tox, controversy_score, audience_score,
 def get_brand_safety_report(channel_id: str):
     conn = get_db()
     try:
+        # Ensure snapshot table exists
+        _ensure_snapshot_table(conn)
+
         cur = conn.cursor()
         cur.execute("SELECT * FROM channels WHERE channel_id = ?", (channel_id,))
         channel_row = cur.fetchone()
@@ -555,6 +793,35 @@ def get_brand_safety_report(channel_id: str):
             audience.get("score"),
         )
 
+        # --- New: per-video risk breakdown ---
+        video_risks = _compute_per_video_risk(claims)
+
+        # --- New: financial risk estimation ---
+        financial_risk = _estimate_financial_risk(
+            channel.get("subscriber_count"),
+            composite["score"],
+            avg_tox,
+            controversy["score"],
+            len(claims),
+        )
+
+        # --- New: save snapshot for trending & benchmarking ---
+        _save_snapshot(
+            channel_id, composite["score"], controversy["score"],
+            audience.get("score"), consistency.get("score"),
+            tox_ceiling, avg_tox, len(claims), conn,
+        )
+
+        # --- New: benchmark percentiles ---
+        benchmarks = _compute_benchmarks(
+            channel_id, composite["score"], controversy["score"],
+            audience.get("score"), consistency.get("score"),
+            tox_ceiling, conn,
+        )
+
+        # --- New: historical trend ---
+        trend = _fetch_trend(channel_id, conn)
+
         report = {
             "composite_risk": composite,
             "controversy": controversy,
@@ -566,6 +833,11 @@ def get_brand_safety_report(channel_id: str):
             "narrative_risks": narrative_risks,
             "risk_factors": risk_factors,
             "advertiser_suitability": suitability,
+            # New fields
+            "video_risks": video_risks,
+            "financial_risk": financial_risk,
+            "benchmarks": benchmarks,
+            "trend": trend,
         }
 
         return jsonify({"channel": channel, "report": report}), 200
