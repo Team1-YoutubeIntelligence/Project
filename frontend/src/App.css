@@ -2855,9 +2855,9 @@ input  { font-family: var(--font); color: var(--text); }
   display: flex;
   align-items: center;
   gap: 14px;
-  background: var(--surface-2, #1e293b);
-  border: 1px solid var(--border, #334155);
-  border-radius: var(--r-lg, 12px);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
   padding: 14px 18px;
   margin-bottom: 16px;
 }
@@ -2880,8 +2880,8 @@ input  { font-family: var(--font); color: var(--text); }
 /* Wrapper that constrains mock table width to avoid overflow */
 .mock-table-wrapper {
   overflow-x: auto;
-  border-radius: var(--r-lg, 12px);
-  border: 1px solid var(--border, #334155);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
 }
 .mock-table-wrapper .claims-table {
   margin: 0;
@@ -2900,9 +2900,9 @@ input  { font-family: var(--font); color: var(--text); }
 
 .mock-claims-overview-card,
 .mock-top-claims-card {
-  background: var(--surface-2, #1e293b);
-  border: 1px solid var(--border, #334155);
-  border-radius: var(--r-lg, 12px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
   padding: 16px 18px;
 }
 .mock-top-claims-card { margin-top: 0; }
@@ -2920,8 +2920,8 @@ input  { font-family: var(--font); color: var(--text); }
   margin-top: 8px;
 }
 .mock-overview-cell {
-  background: var(--bg, #0f172a);
-  border-radius: var(--r-md, 8px);
+  background: var(--bg);
+  border-radius: var(--r-md);
   padding: 10px 12px;
   text-align: center;
 }
@@ -2946,14 +2946,14 @@ input  { font-family: var(--font); color: var(--text); }
   align-items: flex-start;
   margin-bottom: 12px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--border, #334155);
+  border-bottom: 1px solid var(--border);
 }
 .mock-claim-row {
   display: flex;
   align-items: flex-start;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--border, #334155);
+  border-bottom: 1px solid var(--border);
 }
 .mock-claim-row:last-child { border-bottom: none; padding-bottom: 0; }
 .mock-claim-rank {
@@ -2980,8 +2980,8 @@ input  { font-family: var(--font); color: var(--text); }
 }
 .mock-mention-tag {
   font-size: 0.73rem;
-  background: var(--bg, #0f172a);
-  border: 1px solid var(--border, #334155);
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 2px 9px;
   color: var(--text-3);
