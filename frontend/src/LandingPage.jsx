@@ -125,37 +125,56 @@ export default function LandingPage({ onEnter }) {
       </section>
 
       {/* ── FEATURED VIDEOS ────────────────────────────────── */}
-      <section className="lp-section lp-videos" id="features">
+      <section className="lp-section lp-videos" id="tutorials">
         <div className="lp-section-inner">
           <div className="lp-section-header">
-            <p className="lp-section-label">Featured Channels</p>
-            <h2 className="lp-section-title">See it in action</h2>
+            <p className="lp-section-label">Getting started</p>
+            <h2 className="lp-section-title">See BRANDSAFE in action</h2>
             <p className="lp-section-desc">
-              BRANDSAFE has already analyzed thousands of videos across tech, news, and culture channels.
+              Watch these quick tutorials to learn how to navigate the dashboard, explore narratives, and leverage our AI insights.
             </p>
           </div>
           <div className="lp-video-grid">
             {[
-              { ch: "Linus Tech Tips", tag: "Tech",    claims: 214, sentiment: "Mixed",    risk: "Low",    initial: "L" },
-              { ch: "MKBHD",          tag: "Tech",    claims: 178, sentiment: "Positive",  risk: "Low",    initial: "M" },
-              { ch: "Morning Brew",   tag: "News",    claims: 302, sentiment: "Neutral",   risk: "Medium", initial: "B" },
+              { 
+                title: "Dashboard overview",
+                desc: "Learn how to search for youtube channels, be greeted by the starting page and overlooking the features",
+                videoSrc: "https://www.youtube.com/embed/ZFKRo6-WrP0",
+                duration: "1:11"
+              },
+              { 
+                title: "Narrative overview",
+                desc: "Learn how to search for and find common narratives gathered from the clustered claims",
+                videoSrc: "https://www.youtube.com/embed/BEndMY5UDCY",
+                duration: "0:33"
+              },
+              { 
+                title: "AI insight overview",
+                desc: "Learn how to use our AI insight feature to ask questions about gathered narratives, claims, or a specific youtube chanelle and more",
+                videoSrc: "https://www.youtube.com/embed/faIhUg49uxM",
+                duration: "0:34"
+              },
             ].map((v) => (
-              <div className="lp-video-card" key={v.ch}>
-                <div className="lp-video-thumb">
-                  <div className="lp-video-play">▶</div>
-                  <span className="lp-video-tag">{v.tag}</span>
+              <div className="lp-video-card" key={v.title}>
+                <div className="lp-video-thumb" style={{ padding: 0, overflow: 'hidden' }}>
+                  <iframe 
+                    src ={v.videoSrc} 
+                    title = {v.title} 
+                    style = {{ width: '100%', height: '100%', border: 'none' }}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  > 
+                  </iframe>
                 </div>
                 <div className="lp-video-info">
-                  <div className="lp-video-ch-row">
-                    <div className="lp-video-avatar">{v.initial}</div>
+                  <div className="lp-video-title-row">
                     <div>
-                      <div className="lp-video-chname">{v.ch}</div>
-                      <div className="lp-video-meta">{v.claims} claims extracted</div>
+                      <div className="lp-video-title">{v.title}</div>
+                      <div className="lp-video-description">{v.desc}</div>
                     </div>
                   </div>
                   <div className="lp-video-chips">
-                    <span className={`lp-chip lp-chip-sent-${v.sentiment.toLowerCase()}`}>{v.sentiment}</span>
-                    <span className={`lp-chip lp-chip-risk-${v.risk.toLowerCase()}`}>Risk: {v.risk}</span>
+                    <span className="lp-chip lp-chip-sent-neutral">{v.duration}</span>
                   </div>
                 </div>
               </div>
