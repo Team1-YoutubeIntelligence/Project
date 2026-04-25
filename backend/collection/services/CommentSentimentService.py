@@ -53,6 +53,74 @@ class CommentSentimentService:
     def __init__(self):
         self.groq = GroqInterface()
 
+    def _parse_response_json_array(self, raw: str) -> list[dict]:
+        """
+        Parse LLM output into a JSON array.
+        Handles common model formatting noise (code fences / trailing text).
+        """
+        text = (raw or "").strip()
+        if not text:
+            raise ValueError("LLM returned empty response.")
+
+        # Strip markdown fences if present
+        if text.startswith("```"):
+            parts = text.split("```")
+            if len(parts) >= 2:
+                text = parts[1].strip()
+            if text.startswith("json"):
+                text = text[4:].strip()
+
+        # Fast path for clean JSON
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+
+        # Recovery path: parse first JSON value from the first '[' onwards,
+        # ignoring any trailing prose or accidental extra tokens.
+        decoder = json.JSONDecoder()
+        start = text.find("[")
+        while start != -1:
+            try:
+                parsed, _ = decoder.raw_decode(text[start:])
+                if isinstance(parsed, list):
+                    return parsed
+            except json.JSONDecodeError:
+                pass
+            start = text.find("[", start + 1)
+
+        raise ValueError("LLM output did not contain a valid JSON array.")
+
+    def _mark_batch_failed(self, comments: list[dict], reason: str) -> None:
+        """Mark a failed batch so it does not remain stuck in 'pending'."""
+        if not comments:
+            return
+
+        ids = [c["id"] for c in comments if c.get("id") is not None]
+        if not ids:
+            return
+
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            placeholders = ",".join(["?"] * len(ids))
+            conn.execute(
+                f"UPDATE comments SET sentiment_status = 'failed' WHERE id IN ({placeholders})",
+                ids,
+            )
+            conn.commit()
+            logger.error(
+                "  Marked %s comments as failed (%s) to avoid infinite reprocessing.",
+                len(ids),
+                reason,
+            )
+        except Exception as e:
+            conn.rollback()
+            logger.error(f"  Failed to mark comments as failed: {e}")
+        finally:
+            conn.close()
+
     def _analyze_batch(self, comments: list[dict]) -> list[dict]:
         """Send a batch of comments to the LLM for sentiment analysis."""
         comment_list = "\n".join(
@@ -65,21 +133,7 @@ class CommentSentimentService:
         except Exception as e:
             raise RuntimeError(f"LLM error: {str(e)}")
 
-        if not raw or not raw.strip():
-            raise ValueError("LLM returned empty response.")
-
-        # Strip markdown fences if present
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
-            raw = raw.strip()
-
-        results = json.loads(raw)
-        if not isinstance(results, list):
-            raise ValueError(f"Expected JSON array, got: {type(results)}")
-
-        return results
+        return self._parse_response_json_array(raw)
 
     def _process_batch(self, comments: list[tuple]) -> tuple[int, bool]:
         """
@@ -102,8 +156,13 @@ class CommentSentimentService:
                 return 0, True
             logger.error(f"  Batch analysis failed: {e}")
             return 0, False
+        except ValueError as e:
+            logger.error(f"  Batch analysis failed: {e}")
+            self._mark_batch_failed(comment_dicts, "invalid_llm_json")
+            return 0, False
         except Exception as e:
             logger.error(f"  Batch analysis failed: {e}")
+            self._mark_batch_failed(comment_dicts, "unexpected_batch_error")
             return 0, False
 
         conn = sqlite3.connect(DB_PATH)
@@ -136,6 +195,13 @@ class CommentSentimentService:
                 updated += 1
 
             conn.commit()
+            logger.info("  Batch persisted: %s/%s comments marked completed.", updated, len(comments))
+            if updated < len(comments):
+                logger.warning(
+                    "  Batch result count mismatch: %s rows returned for %s input comments.",
+                    updated,
+                    len(comments),
+                )
         except Exception as e:
             conn.rollback()
             logger.error(f"  DB error storing sentiment results: {e}")
@@ -172,12 +238,21 @@ class CommentSentimentService:
         conn.close()
 
         if not pending:
+            logger.info("No pending comments for sentiment analysis.")
             print("No pending comments for sentiment analysis.")
             return
 
+        start_time = time.time()
         total = len(pending)
         total_batches = (total + COMMENT_BATCH_SIZE - 1) // COMMENT_BATCH_SIZE
         num_keys = len(self.groq.keys)
+        logger.info(
+            "Starting sentiment analysis: %s comments in %s batches (%s API keys, batch_limit=%s).",
+            total,
+            total_batches,
+            num_keys,
+            batch_limit if batch_limit > 0 else "all",
+        )
         print(f"Analyzing sentiment for {total} comments in {total_batches} batches ({num_keys} API keys available)...")
         if batch_limit > 0:
             print(f"  (Limited to {batch_limit} comments this run)")
@@ -192,6 +267,16 @@ class CommentSentimentService:
             raise_if_cancelled()
             batch = pending[i:i + COMMENT_BATCH_SIZE]
             batch_num = (i // COMMENT_BATCH_SIZE) + 1
+            pct = (batch_num / total_batches) * 100
+
+            logger.info(
+                "Batch %s/%s (%.1f%%): %s comments on %s.",
+                batch_num,
+                total_batches,
+                pct,
+                len(batch),
+                self.groq._active_key_label,
+            )
 
             print(f"  Batch {batch_num}/{total_batches} ({len(batch)} comments) [using {self.groq._active_key_label}]...")
             updated, all_exhausted = self._process_batch(batch)
@@ -199,7 +284,20 @@ class CommentSentimentService:
 
             if all_exhausted:
                 all_keys_exhausted_count += 1
+                logger.warning(
+                    "All keys exhausted on batch %s/%s (attempt %s/%s).",
+                    batch_num,
+                    total_batches,
+                    all_keys_exhausted_count,
+                    MAX_ALL_KEYS_EXHAUSTED_RETRIES,
+                )
                 if all_keys_exhausted_count >= MAX_ALL_KEYS_EXHAUSTED_RETRIES:
+                    logger.error(
+                        "Stopping sentiment run after %s all-keys-exhausted events. Processed=%s, remaining~%s.",
+                        MAX_ALL_KEYS_EXHAUSTED_RETRIES,
+                        processed,
+                        total - i - len(batch),
+                    )
                     print(f"\n  ⛔ All {num_keys} API keys exhausted {MAX_ALL_KEYS_EXHAUSTED_RETRIES} times.")
                     print(f"  Stopping gracefully. {processed} comments scored so far.")
                     print(f"  Remaining: {total - i - len(batch)} comments still pending.")
@@ -211,8 +309,36 @@ class CommentSentimentService:
                 self.groq.reset_exhausted_keys()
             else:
                 all_keys_exhausted_count = 0  # reset on success
+                logger.info(
+                    "Batch %s/%s complete: updated=%s, cumulative=%s/%s.",
+                    batch_num,
+                    total_batches,
+                    updated,
+                    processed,
+                    total,
+                )
                 sleep_with_cancel(REQUEST_DELAY)
 
+        elapsed = time.time() - start_time
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            remaining_pending = conn.execute(
+                "SELECT COUNT(*) FROM comments WHERE sentiment_status = 'pending' AND comment_text IS NOT NULL AND comment_text != ''"
+            ).fetchone()[0]
+            failed_count = conn.execute(
+                "SELECT COUNT(*) FROM comments WHERE sentiment_status = 'failed'"
+            ).fetchone()[0]
+        finally:
+            conn.close()
+
+        logger.info(
+            "Sentiment run finished in %.1fs: processed=%s/%s, remaining_pending=%s, failed=%s.",
+            elapsed,
+            processed,
+            total,
+            remaining_pending,
+            failed_count,
+        )
         print(f"Sentiment analysis complete: {processed}/{total} comments analyzed.")
 
     def compute_video_sentiment_aggregates(self) -> None:
