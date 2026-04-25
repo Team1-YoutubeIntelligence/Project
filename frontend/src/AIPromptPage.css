@@ -13,9 +13,9 @@
   gap: 0;
   /* Break out of parent padding to be flush with edges */
   margin: -32px -40px -40px -40px;
-  /* Fill the full available height: viewport - header (56px) - footer (~48px) */
-  height: calc(100vh - 56px - 48px);
-  max-height: calc(100vh - 56px - 48px);
+  /* Fill parent via flex — avoids viewport-calc conflicts with the header */
+  height: calc(100% + 32px + 40px);
+  min-height: 0;
   overflow: hidden; /* Prevent shell from scrolling */
 }
 
@@ -773,32 +773,32 @@
 
 /* ── Responsive ── */
 @media (max-width: 768px) {
-  .aip-shell { 
-    flex-direction: column; 
-    margin: -16px -16px -16px -16px;
-    height: calc(100vh - 56px - 44px);
-    max-height: calc(100vh - 56px - 44px);
+  .aip-shell {
+    flex-direction: column;
+    margin: -20px -16px -24px -16px;
+    height: calc(100% + 20px + 24px);
+    min-height: 0;
   }
-  .aip-history { 
-    width: 100%; 
+  .aip-history {
+    width: 100%;
     min-width: 100%;
-    border-right: none; 
-    border-bottom: 1px solid var(--border); 
-    max-height: 180px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    max-height: 140px;
     flex-shrink: 0;
   }
   .aip-history-header {
     padding: 12px 14px;
   }
-  .aip-history-list { 
-    flex-direction: row; 
-    overflow-x: auto; 
+  .aip-history-list {
+    flex-direction: row;
+    overflow-x: auto;
     overflow-y: hidden;
-    display: flex; 
+    display: flex;
     padding: 8px 10px;
     gap: 8px;
   }
-  .aip-history-item { 
+  .aip-history-item {
     flex-direction: column;
     align-items: flex-start;
     min-width: 180px;

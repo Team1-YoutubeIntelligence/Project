@@ -1631,21 +1631,68 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
   const suitVerdictCls = (v) => v === "Safe" ? "bs-safe" : v === "Caution" ? "bs-caution" : "bs-avoid";
   const severityCls = (s) => s === "high" ? "bs-sev-high" : s === "medium" ? "bs-sev-med" : "bs-sev-low";
 
+  const reportDate = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const reportId = channel ? `BSR-${channel.channel_id?.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}` : "";
+
+  const handleDownloadPDF = () => {
+    window.print();
+  };
+
+  /* Executive summary bullets derived from report data */
+  const getExecSummary = () => {
+    if (!report) return [];
+    const bullets = [];
+    const cs = report.composite_risk.score;
+    if (cs < 25) bullets.push({ icon: "✅", text: "This creator presents low brand risk and is suitable for most advertiser categories." });
+    else if (cs < 50) bullets.push({ icon: "⚠️", text: "Moderate risk detected. Recommended for brands with standard or relaxed risk tolerance." });
+    else if (cs < 75) bullets.push({ icon: "🟠", text: "Elevated risk profile. Advise careful review of risk factors before sponsorship commitment." });
+    else bullets.push({ icon: "🔴", text: "High risk profile. Significant brand safety concerns across multiple dimensions." });
+
+    if (report.controversy.score >= 60) bullets.push({ icon: "⚡", text: `Controversy Index at ${report.controversy.score}/100 — content positions are highly polarizing, which may attract boycott pressure.` });
+    else if (report.controversy.score >= 30) bullets.push({ icon: "📊", text: `Controversy Index at ${report.controversy.score}/100 — moderate stance variability across content.` });
+    else bullets.push({ icon: "📊", text: `Low controversy (${report.controversy.score}/100). Creator maintains a consistent, non-polarizing editorial stance.` });
+
+    const safeCount = report.advertiser_suitability.filter(s => s.verdict === "Safe").length;
+    const avoidCount = report.advertiser_suitability.filter(s => s.verdict === "Avoid").length;
+    if (safeCount === report.advertiser_suitability.length) bullets.push({ icon: "🎯", text: "Cleared for all 8 advertiser categories with no restrictions." });
+    else if (avoidCount > 0) bullets.push({ icon: "🚫", text: `${avoidCount} of 8 advertiser categories flagged "Avoid" — review suitability matrix below.` });
+    else bullets.push({ icon: "⚠️", text: `${safeCount} of 8 categories fully cleared; remaining require caution.` });
+
+    if (report.audience_health.score != null) {
+      if (report.audience_health.score >= 70) bullets.push({ icon: "👥", text: `Healthy audience profile (${report.audience_health.score}/100). Low comment toxicity and brand safety flag rates.` });
+      else if (report.audience_health.score >= 40) bullets.push({ icon: "👥", text: `Audience health at ${report.audience_health.score}/100 — some toxic engagement detected in comment sections.` });
+      else bullets.push({ icon: "👥", text: `Audience health at ${report.audience_health.score}/100 — elevated toxic engagement poses adjacency risk.` });
+    }
+    return bullets;
+  };
+
+  /* Sponsor recommendation text */
+  const getRecommendation = () => {
+    if (!report) return { verdict: "", text: "", type: "" };
+    const cs = report.composite_risk.score;
+    if (cs < 25) return { verdict: "PROCEED", text: "This creator is well-suited for brand partnerships. Content and audience metrics are within safe thresholds. Standard contractual brand safety clauses are sufficient.", type: "safe" };
+    if (cs < 50) return { verdict: "PROCEED WITH REVIEW", text: "Viable for sponsorship with category-specific review. Some metrics warrant attention — review the risk factors and advertiser suitability sections before finalizing. Consider content approval clauses.", type: "caution" };
+    if (cs < 75) return { verdict: "CONDITIONAL", text: "Sponsorship carries elevated risk. We recommend limiting to specific advertiser categories shown as 'Safe' below. Require content pre-approval and include enhanced brand safety exit clauses.", type: "warning" };
+    return { verdict: "NOT RECOMMENDED", text: "Brand safety concerns are significant across multiple dimensions. Sponsorship is not advisable for risk-averse brands. If proceeding, require full content control and maximum contractual protections.", type: "danger" };
+  };
+
   return (
     <div className="page">
       {result && (
-        <div className="page-intro">
+        <div className="page-intro bs-no-print">
           <h1>🛡 Brand Safety Report</h1>
           <p>Comprehensive, data-driven brand safety intelligence for advertiser decision-making. Every metric is computed from extracted claims, narratives, and audience comments — no guesswork.</p>
         </div>
       )}
 
-      <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
-      {result && !loading && (
-        <div className="reset-search-row">
-          <button className="reset-search-btn" onClick={onReset}>← New Search</button>
-        </div>
-      )}
+      <div className="bs-no-print">
+        <SearchBar value={channelInput} onChange={setChannelInput} onSubmit={() => onAnalyze(channelInput)} loading={loading} />
+        {result && !loading && (
+          <div className="reset-search-row">
+            <button className="reset-search-btn" onClick={onReset}>← New Search</button>
+          </div>
+        )}
+      </div>
 
       {error && <ErrorBanner message={error} />}
       {loading && <LoadingIndicator />}
@@ -1654,17 +1701,6 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
 
       {channel && !loading && (
         <>
-          {/* Channel mini-header */}
-          <div className="channel-card compact">
-            <div className="channel-left">
-              <div className="channel-logo small">{channel.profile_picture_url ? <img src={channel.profile_picture_url} alt={channel.name} className="channel-logo-img" referrerPolicy="no-referrer" /> : channel.name?.charAt(0).toUpperCase() || "?"}</div>
-              <div>
-                <h3>{channel.name}</h3>
-                <p className="channel-subtitle">{compactNumber(channel.subscriber_count)} subscribers</p>
-              </div>
-            </div>
-          </div>
-
           {reportLoading && <LoadingIndicator />}
           {reportError && <ErrorBanner message={reportError} />}
 
@@ -1673,77 +1709,238 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
           )}
 
           {report && (
-            <div className="bs-report">
-              {/* === COMPOSITE SCORE HERO === */}
-              <div className="bs-hero-card" style={{ borderColor: verdictColor(report.composite_risk.color) }}>
-                <div className="bs-hero-top">
-                  <div className="bs-hero-score-wrap">
-                    <div className="bs-hero-score" style={{ color: verdictColor(report.composite_risk.color) }}>
-                      {report.composite_risk.score}
-                    </div>
-                    <span className="bs-hero-of">/100 risk</span>
-                  </div>
-                  <div className="bs-hero-verdict">
-                    <span className="bs-hero-verdict-text" style={{ color: verdictColor(report.composite_risk.color) }}>
-                      {report.composite_risk.verdict}
-                    </span>
-                    <p className="bs-hero-sub">Based on {report.total_claims} claims across content and audience analysis</p>
+            <div className="bs-report" id="bs-report-printable">
+
+              {/* === BOARD SUMMARY — 5-line executive digest === */}
+              <div className="bs-board-summary" data-risk={report.composite_risk.color}>
+                <div className="bs-bs-left">
+                  <div className="bs-bs-score" style={{ color: verdictColor(report.composite_risk.color) }}>{report.composite_risk.score}</div>
+                  <div className="bs-bs-score-label">/100 risk</div>
+                </div>
+                <div className="bs-bs-right">
+                  <div className="bs-bs-line"><strong>Creator:</strong> {channel.name} · {compactNumber(channel.subscriber_count)} subscribers</div>
+                  <div className="bs-bs-line"><strong>Verdict:</strong> <span style={{ color: verdictColor(report.composite_risk.color), fontWeight: 700 }}>{getRecommendation().verdict}</span> — {report.composite_risk.verdict}</div>
+                  <div className="bs-bs-line"><strong>Suitability:</strong> {report.advertiser_suitability.filter(s => s.verdict === "Safe").length}/{report.advertiser_suitability.length} categories cleared · {report.advertiser_suitability.filter(s => s.verdict === "Avoid").length} flagged Avoid</div>
+                  <div className="bs-bs-line"><strong>Key Risk:</strong> {report.risk_factors.length > 0 ? `${report.risk_factors[0].category} (${report.risk_factors[0].severity})` : "No risk factors detected"} · {report.total_claims} claims analyzed</div>
+                  {report.financial_risk && <div className="bs-bs-line"><strong>Est. Exposure:</strong> ~${report.financial_risk.estimated_max_exposure_usd?.toLocaleString()} max incident cost · {report.financial_risk.controversy_event_probability}% controversy probability</div>}
+                </div>
+              </div>
+
+              {/* === REPORT HEADER === */}
+              <div className="bs-report-header">
+                <div className="bs-rh-left">
+                  <div className="bs-rh-badge">BRANDSAFE</div>
+                  <h2 className="bs-rh-title">Creator Brand Safety Assessment</h2>
+                  <div className="bs-rh-meta">
+                    <span>Report ID: {reportId}</span>
+                    <span>Generated: {reportDate}</span>
+                    <span>Data: {report.total_claims} claims analyzed</span>
                   </div>
                 </div>
-                <div className="bs-hero-bar">
-                  <div className="bs-hero-bar-track">
-                    <div className="bs-hero-bar-fill" style={{ width: `${report.composite_risk.score}%`, background: verdictColor(report.composite_risk.color) }} />
-                    <div className="bs-hero-bar-marker" style={{ left: `${report.composite_risk.score}%` }} />
+                <button className="bs-download-btn bs-no-print" onClick={handleDownloadPDF} title="Save report as PDF">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Download PDF
+                </button>
+              </div>
+
+              {/* === CHANNEL PROFILE === */}
+              <div className="bs-channel-strip">
+                <div className="bs-ch-avatar">
+                  {channel.profile_picture_url
+                    ? <img src={channel.profile_picture_url} alt={channel.name} referrerPolicy="no-referrer" />
+                    : <span>{channel.name?.charAt(0).toUpperCase() || "?"}</span>}
+                </div>
+                <div className="bs-ch-info">
+                  <h3 className="bs-ch-name">{channel.name}</h3>
+                  <span className="bs-ch-subs">{compactNumber(channel.subscriber_count)} subscribers</span>
+                </div>
+                <div className="bs-ch-score-pill" style={{ background: verdictColor(report.composite_risk.color) + "18", color: verdictColor(report.composite_risk.color), borderColor: verdictColor(report.composite_risk.color) }}>
+                  <span className="bs-ch-score-num">{report.composite_risk.score}</span>
+                  <span className="bs-ch-score-label">/100 risk</span>
+                </div>
+              </div>
+
+              {/* === EXECUTIVE SUMMARY === */}
+              <div className="bs-exec-card">
+                <div className="bs-exec-header">
+                  <h3 className="bs-card-title">Executive Summary</h3>
+                  <span className="bs-exec-verdict-pill" data-type={getRecommendation().type}>{getRecommendation().verdict}</span>
+                </div>
+                <p className="bs-exec-rec">{getRecommendation().text}</p>
+                <div className="bs-exec-bullets">
+                  {getExecSummary().map((b, i) => (
+                    <div key={i} className="bs-exec-bullet">
+                      <span className="bs-exec-bullet-icon">{b.icon}</span>
+                      <span>{b.text}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* === COMPOSITE RISK GAUGE === */}
+              <div className="bs-risk-gauge-card" style={{ borderTopColor: verdictColor(report.composite_risk.color) }}>
+                <div className="bs-rg-top">
+                  <div className="bs-rg-score-block">
+                    <div className="bs-rg-score" style={{ color: verdictColor(report.composite_risk.color) }}>{report.composite_risk.score}</div>
+                    <span className="bs-rg-of">/100</span>
                   </div>
-                  <div className="bs-hero-bar-labels">
-                    <span>Safe</span><span>Moderate</span><span>Elevated</span><span>High Risk</span>
+                  <div className="bs-rg-detail">
+                    <span className="bs-rg-verdict" style={{ color: verdictColor(report.composite_risk.color) }}>{report.composite_risk.verdict}</span>
+                    <p className="bs-rg-sub">Composite risk score weighted across toxicity ceiling (30%), controversy (25%), audience health (25%), and content consistency (20%).</p>
+                    <div className="bs-rg-weights">
+                      <div className="bs-rg-weight"><span className="bs-rg-w-dot" style={{ background: "#ef4444" }}/> Toxicity Ceiling 30%</div>
+                      <div className="bs-rg-weight"><span className="bs-rg-w-dot" style={{ background: "#f97316" }}/> Controversy 25%</div>
+                      <div className="bs-rg-weight"><span className="bs-rg-w-dot" style={{ background: "#eab308" }}/> Audience Health 25%</div>
+                      <div className="bs-rg-weight"><span className="bs-rg-w-dot" style={{ background: "#3b82f6" }}/> Consistency 20%</div>
+                    </div>
+                  </div>
+                </div>
+                <div className="bs-rg-bar">
+                  <div className="bs-rg-bar-track">
+                    <div className="bs-rg-bar-segment bs-rg-seg-safe" />
+                    <div className="bs-rg-bar-segment bs-rg-seg-mod" />
+                    <div className="bs-rg-bar-segment bs-rg-seg-elev" />
+                    <div className="bs-rg-bar-segment bs-rg-seg-high" />
+                    <div className="bs-rg-bar-pointer" style={{ left: `${report.composite_risk.score}%` }}>
+                      <div className="bs-rg-bar-arrow" style={{ borderTopColor: verdictColor(report.composite_risk.color) }} />
+                    </div>
+                  </div>
+                  <div className="bs-rg-bar-labels">
+                    <span>0 — Safe</span><span>25 — Moderate</span><span>50 — Elevated</span><span>75 — High Risk</span><span>100</span>
                   </div>
                 </div>
               </div>
 
+              {/* === BENCHMARK CONTEXT === */}
+              {report.benchmarks && (
+                <div className="bs-bench-card">
+                  <h3 className="bs-card-title">📈 Benchmark Context</h3>
+                  <p className="bs-card-sub">How this creator compares to {report.benchmarks.total_channels_assessed} other assessed creators in the BRANDSAFE database</p>
+                  <div className="bs-bench-grid">
+                    <div className="bs-bench-item">
+                      <span className="bs-bench-label">Overall Risk</span>
+                      <div className="bs-bench-bar-wrap">
+                        <div className="bs-bench-bar"><div className="bs-bench-bar-fill" style={{ width: `${report.benchmarks.composite_percentile}%` }} /></div>
+                        <span className="bs-bench-pct">{report.benchmarks.composite_percentile}th</span>
+                      </div>
+                      <span className="bs-bench-note">Riskier than {report.benchmarks.composite_percentile}% of assessed creators</span>
+                    </div>
+                    <div className="bs-bench-item">
+                      <span className="bs-bench-label">Controversy</span>
+                      <div className="bs-bench-bar-wrap">
+                        <div className="bs-bench-bar"><div className="bs-bench-bar-fill" style={{ width: `${report.benchmarks.controversy_percentile}%` }} /></div>
+                        <span className="bs-bench-pct">{report.benchmarks.controversy_percentile}th</span>
+                      </div>
+                    </div>
+                    <div className="bs-bench-item">
+                      <span className="bs-bench-label">Toxicity Ceiling</span>
+                      <div className="bs-bench-bar-wrap">
+                        <div className="bs-bench-bar"><div className="bs-bench-bar-fill" style={{ width: `${report.benchmarks.toxicity_ceiling_percentile}%` }} /></div>
+                        <span className="bs-bench-pct">{report.benchmarks.toxicity_ceiling_percentile}th</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* === TREND CONTEXT === */}
+              {report.trend && report.trend.length > 1 && (
+                <div className="bs-trend-card">
+                  <h3 className="bs-card-title">📉 Risk Trend</h3>
+                  <p className="bs-card-sub">Composite risk score over last {report.trend.length} assessments — {
+                    report.trend.length >= 2 && report.trend[0].composite_score > report.trend[1].composite_score
+                      ? "trending upward (increasing risk)"
+                      : report.trend.length >= 2 && report.trend[0].composite_score < report.trend[1].composite_score
+                      ? "trending downward (decreasing risk)"
+                      : "stable"
+                  }</p>
+                  <div className="bs-trend-timeline">
+                    {[...report.trend].reverse().map((t, i) => (
+                      <div key={i} className="bs-trend-point">
+                        <div className="bs-trend-dot-wrap">
+                          <div className="bs-trend-dot" style={{
+                            background: t.composite_score < 25 ? "#22c55e" : t.composite_score < 50 ? "#eab308" : t.composite_score < 75 ? "#f97316" : "#ef4444"
+                          }} />
+                          {i < report.trend.length - 1 && <div className="bs-trend-line" />}
+                        </div>
+                        <span className="bs-trend-score">{t.composite_score}</span>
+                        <span className="bs-trend-date">{t.assessed_at}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* === 4-METRIC GRID === */}
+              <div className="bs-section-label">Key Risk Dimensions</div>
               <div className="bs-metrics-grid">
                 <BsMetricCard
-                  title="Controversy Index"
-                  score={report.controversy.score}
-                  label={report.controversy.label}
-                  desc="Measures sentiment polarization — high scores mean the creator takes strongly opposing stances that attract controversy."
+                  title="Controversy Index" icon="⚡"
+                  score={report.controversy.score} label={report.controversy.label}
+                  desc="Sentiment polarization across content. High scores indicate the creator takes strongly opposing stances that attract controversy and potential boycott risk."
+                  whyItMatters="Brands co-sponsoring polarizing creators risk public backlash from either side of a debate."
                   detail={`Sentiment σ: ${report.controversy.sentiment_std_dev ?? "—"}`}
                   color={report.controversy.score >= 60 ? "#ef4444" : report.controversy.score >= 30 ? "#eab308" : "#22c55e"}
                 />
                 <BsMetricCard
-                  title="Audience Health"
-                  score={report.audience_health.score}
-                  label={report.audience_health.label}
-                  desc="How safe and engaged is the creator's audience, based on comment toxicity, sentiment, and brand safety flags."
+                  title="Audience Health" icon="👥"
+                  score={report.audience_health.score} label={report.audience_health.label}
+                  desc="Composite score of audience comment behavior — toxicity rates, negative sentiment, and brand safety flags."
+                  whyItMatters="Toxic audiences create adjacency risk: your ad appears next to hostile user-generated content."
                   detail={report.audience_health.details?.total_comments_analyzed ? `${report.audience_health.details.total_comments_analyzed} comments analyzed` : "No comment data"}
                   color={report.audience_health.score == null ? "#6b7280" : report.audience_health.score >= 70 ? "#22c55e" : report.audience_health.score >= 40 ? "#eab308" : "#ef4444"}
                   invert
                 />
                 <BsMetricCard
-                  title="Content Consistency"
-                  score={report.content_consistency.score}
-                  label={report.content_consistency.label}
-                  desc="How predictable is the creator's content stance. Unpredictable creators pose higher sponsorship risk."
+                  title="Content Consistency" icon="📐"
+                  score={report.content_consistency.score} label={report.content_consistency.label}
+                  desc="How predictable the creator's editorial stance is. Unpredictable creators are harder to vet and pose higher sponsorship risk."
+                  whyItMatters="Inconsistent creators may pivot to off-brand content after a deal is signed, creating unexpected exposure."
                   detail={`Sentiment IQR: ${report.content_consistency.sentiment_iqr ?? "—"}`}
                   color={report.content_consistency.score == null ? "#6b7280" : report.content_consistency.score >= 70 ? "#22c55e" : report.content_consistency.score >= 40 ? "#eab308" : "#ef4444"}
                   invert
                 />
                 <BsMetricCard
-                  title="Toxicity Ceiling"
-                  score={Math.round((report.toxicity_ceiling ?? 0) * 100)}
-                  label={report.toxicity_ceiling > 0.35 ? "Elevated" : report.toxicity_ceiling > 0.15 ? "Moderate" : "Low"}
-                  desc="95th percentile toxicity — the worst-case content a brand might be adjacent to."
+                  title="Toxicity Ceiling" icon="☢"
+                  score={Math.round((report.toxicity_ceiling ?? 0) * 100)} label={report.toxicity_ceiling > 0.35 ? "Elevated" : report.toxicity_ceiling > 0.15 ? "Moderate" : "Low"}
+                  desc="95th percentile toxicity — the worst-case content a brand might be adjacent to in a sponsorship."
+                  whyItMatters="One viral toxic clip can generate headlines tying your brand to the controversy, regardless of the creator's average behavior."
                   detail={`Average: ${((report.avg_toxicity ?? 0) * 100).toFixed(0)}%`}
                   color={report.toxicity_ceiling > 0.35 ? "#ef4444" : report.toxicity_ceiling > 0.15 ? "#eab308" : "#22c55e"}
                 />
               </div>
 
-              {/* === RISK FACTORS === */}
+              {/* === ADVERTISER SUITABILITY === */}
+              <div className="bs-card bs-page-break">
+                <h3 className="bs-card-title">📊 Advertiser Category Suitability</h3>
+                <p className="bs-card-sub">Industry-specific Go / Caution / Avoid verdicts based on each sector's brand safety risk tolerance thresholds</p>
+                <div className="bs-suit-table-wrap">
+                  <table className="bs-suit-table">
+                    <thead>
+                      <tr>
+                        <th>Category</th>
+                        <th>Verdict</th>
+                        <th>Details</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.advertiser_suitability.map((s, i) => (
+                        <tr key={i} className={suitVerdictCls(s.verdict)}>
+                          <td className="bs-st-cat"><span className="bs-st-icon">{s.icon}</span> {s.category}</td>
+                          <td><span className={`bs-st-verdict ${suitVerdictCls(s.verdict)}`}>{s.verdict.toUpperCase()}</span></td>
+                          <td className="bs-st-reason">{s.reason || "Within acceptable thresholds"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* === RISK REGISTER === */}
               {report.risk_factors && report.risk_factors.length > 0 && (
                 <div className="bs-card">
-                  <h3 className="bs-card-title">⚠ Risk Factors</h3>
-                  <p className="bs-card-sub">Specific, evidence-backed concerns for advertiser review</p>
+                  <h3 className="bs-card-title">⚠ Risk Register</h3>
+                  <p className="bs-card-sub">Evidence-backed risk factors ranked by severity — each traceable to specific claims or audience data</p>
                   <div className="bs-risk-factors">
                     {report.risk_factors.map((f, i) => (
                       <div key={i} className={`bs-risk-factor ${severityCls(f.severity)}`}>
@@ -1768,33 +1965,86 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
               {report.risk_factors && report.risk_factors.length === 0 && (
                 <div className="bs-card bs-no-risks">
                   <h3 className="bs-card-title">✅ No Risk Factors Detected</h3>
-                  <p className="bs-card-sub">This creator's content and audience are within safe thresholds across all metrics.</p>
+                  <p className="bs-card-sub">This creator's content and audience are within safe thresholds across all assessed dimensions.</p>
                 </div>
               )}
 
-              {/* === ADVERTISER SUITABILITY === */}
-              <div className="bs-card">
-                <h3 className="bs-card-title">📊 Advertiser Category Suitability</h3>
-                <p className="bs-card-sub">Go/Caution/Avoid verdicts calibrated to each industry's specific risk tolerance</p>
-                <div className="bs-suit-grid">
-                  {report.advertiser_suitability.map((s, i) => (
-                    <div key={i} className={`bs-suit-item ${suitVerdictCls(s.verdict)}`}>
-                      <div className="bs-suit-top">
-                        <span className="bs-suit-icon">{s.icon}</span>
-                        <span className="bs-suit-cat">{s.category}</span>
-                      </div>
-                      <span className={`bs-suit-verdict ${suitVerdictCls(s.verdict)}`}>{s.verdict}</span>
-                      <p className="bs-suit-reason">{s.reason}</p>
+              {/* === FINANCIAL RISK ESTIMATION === */}
+              {report.financial_risk && (
+                <div className="bs-card bs-page-break">
+                  <h3 className="bs-card-title">💰 Financial Risk Estimation</h3>
+                  <p className="bs-card-sub">Directional exposure modeling based on audience size, composite risk, and industry CPM benchmarks</p>
+                  <div className="bs-fin-grid">
+                    <div className="bs-fin-stat">
+                      <span className="bs-fin-stat-val" style={{ color: report.financial_risk.risk_tier === "Critical" ? "#ef4444" : report.financial_risk.risk_tier === "Significant" ? "#f97316" : report.financial_risk.risk_tier === "Manageable" ? "#eab308" : "#22c55e" }}>{report.financial_risk.risk_tier}</span>
+                      <span className="bs-fin-stat-label">Risk Tier</span>
                     </div>
-                  ))}
+                    <div className="bs-fin-stat">
+                      <span className="bs-fin-stat-val">{report.financial_risk.estimated_views_per_video?.toLocaleString()}</span>
+                      <span className="bs-fin-stat-label">Est. Views / Video</span>
+                    </div>
+                    <div className="bs-fin-stat">
+                      <span className="bs-fin-stat-val" style={{ color: "#ef4444" }}>{report.financial_risk.estimated_negative_impressions?.toLocaleString()}</span>
+                      <span className="bs-fin-stat-label">Est. Negative Impressions</span>
+                    </div>
+                    <div className="bs-fin-stat">
+                      <span className="bs-fin-stat-val">{report.financial_risk.controversy_event_probability}%</span>
+                      <span className="bs-fin-stat-label">Controversy Probability</span>
+                    </div>
+                    <div className="bs-fin-stat bs-fin-stat-wide">
+                      <span className="bs-fin-stat-val" style={{ color: "#ef4444" }}>${report.financial_risk.estimated_max_exposure_usd?.toLocaleString()}</span>
+                      <span className="bs-fin-stat-label">Est. Max Incident Exposure (USD)</span>
+                    </div>
+                  </div>
+                  <p className="bs-fin-note">{report.financial_risk.model_note}</p>
                 </div>
-              </div>
+              )}
+
+              {/* === PER-VIDEO RISK BREAKDOWN === */}
+              {report.video_risks && report.video_risks.length > 0 && (
+                <div className="bs-card">
+                  <h3 className="bs-card-title">🎬 Per-Video Risk Breakdown</h3>
+                  <p className="bs-card-sub">Video-level risk allows surgical sponsorship placement — sponsor safe videos, avoid risky ones within the same channel</p>
+                  <div className="bs-suit-table-wrap">
+                    <table className="bs-suit-table bs-video-table">
+                      <thead>
+                        <tr>
+                          <th>Video</th>
+                          <th>Claims</th>
+                          <th>Avg Toxicity</th>
+                          <th>Sentiment</th>
+                          <th>Verdict</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.video_risks.map((v, i) => (
+                          <tr key={i}>
+                            <td className="bs-vt-title" title={v.title}>{v.title}</td>
+                            <td>{v.claim_count}</td>
+                            <td style={{ color: v.avg_toxicity > 0.3 ? "#ef4444" : v.avg_toxicity > 0.15 ? "#eab308" : "#22c55e" }}>
+                              {(v.avg_toxicity * 100).toFixed(0)}%
+                            </td>
+                            <td style={{ color: v.avg_sentiment >= 0.2 ? "#22c55e" : v.avg_sentiment <= -0.2 ? "#ef4444" : "#eab308" }}>
+                              {(v.avg_sentiment * 100).toFixed(0)}%
+                            </td>
+                            <td>
+                              <span className={`bs-st-verdict ${v.verdict === "Safe" ? "bs-safe" : v.verdict === "Caution" ? "bs-caution" : "bs-avoid"}`}>
+                                {v.verdict.toUpperCase()}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
               {/* === NARRATIVE RISK BREAKDOWN === */}
               {report.narrative_risks && report.narrative_risks.length > 0 && (
                 <div className="bs-card">
                   <h3 className="bs-card-title">🧭 Narrative Risk Breakdown</h3>
-                  <p className="bs-card-sub">Per-narrative risk classification with toxicity and sentiment data</p>
+                  <p className="bs-card-sub">Each narrative arc is independently scored for toxicity, sentiment volatility, and overall risk level</p>
                   <div className="bs-nar-risks">
                     {report.narrative_risks.map((n, i) => (
                       <NarrativeRiskRow key={n.id || i} narrative={n} />
@@ -1803,11 +2053,11 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
                 </div>
               )}
 
-              {/* === AUDIENCE HEALTH DETAIL === */}
+              {/* === AUDIENCE INTELLIGENCE === */}
               {report.audience_health.score != null && (
-                <div className="bs-card">
-                  <h3 className="bs-card-title">👥 Audience Health Details</h3>
-                  <p className="bs-card-sub">Breakdown of audience comment behavior and toxicity patterns</p>
+                <div className="bs-card bs-page-break">
+                  <h3 className="bs-card-title">👥 Audience Intelligence</h3>
+                  <p className="bs-card-sub">Comment-level analysis of audience behavior, toxicity patterns, and brand safety flag rates</p>
                   <div className="bs-aud-detail-grid">
                     <div className="bs-aud-stat">
                       <span className="bs-aud-stat-val">{report.audience_health.details.total_comments_analyzed}</span>
@@ -1815,23 +2065,23 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
                     </div>
                     <div className="bs-aud-stat">
                       <span className="bs-aud-stat-val bs-aud-positive">{report.audience_health.details.positive_pct}%</span>
-                      <span className="bs-aud-stat-label">Positive</span>
+                      <span className="bs-aud-stat-label">Positive Sentiment</span>
                     </div>
                     <div className="bs-aud-stat">
                       <span className="bs-aud-stat-val bs-aud-negative">{report.audience_health.details.negative_pct}%</span>
-                      <span className="bs-aud-stat-label">Negative</span>
+                      <span className="bs-aud-stat-label">Negative Sentiment</span>
                     </div>
                     <div className="bs-aud-stat">
                       <span className="bs-aud-stat-val" style={{ color: report.audience_health.details.high_toxicity_comment_pct > 10 ? "#ef4444" : "inherit" }}>
                         {report.audience_health.details.high_toxicity_comment_pct}%
                       </span>
-                      <span className="bs-aud-stat-label">High-Toxicity Comments</span>
+                      <span className="bs-aud-stat-label">High-Toxicity Rate</span>
                     </div>
                     <div className="bs-aud-stat">
                       <span className="bs-aud-stat-val" style={{ color: report.audience_health.details.brand_safety_flag_pct > 2 ? "#ef4444" : "inherit" }}>
                         {report.audience_health.details.brand_safety_flag_pct}%
                       </span>
-                      <span className="bs-aud-stat-label">Brand Safety Flagged</span>
+                      <span className="bs-aud-stat-label">Brand Safety Flags</span>
                     </div>
                     <div className="bs-aud-stat">
                       <span className="bs-aud-stat-val">{((report.audience_health.details.avg_toxicity ?? 0) * 100).toFixed(0)}%</span>
@@ -1852,7 +2102,7 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
               {report.controversy.most_polarizing_claims && report.controversy.most_polarizing_claims.length > 0 && (
                 <div className="bs-card">
                   <h3 className="bs-card-title">🔥 Most Polarizing Claims</h3>
-                  <p className="bs-card-sub">Claims that deviate most from the creator's average sentiment — signals for controversy risk</p>
+                  <p className="bs-card-sub">Creator statements with the highest deviation from their average sentiment — key signals for controversy risk</p>
                   <div className="bs-polar-list">
                     {report.controversy.most_polarizing_claims.map((c, i) => (
                       <div key={i} className="bs-polar-item">
@@ -1872,6 +2122,12 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
                   </div>
                 </div>
               )}
+
+              {/* === REPORT FOOTER === */}
+              <div className="bs-report-footer">
+                <p>This report was generated by BRANDSAFE — an AI-powered brand safety intelligence platform. All metrics are computed from extracted video claims, narrative analysis, and audience comment data. No subjective judgments or LLM opinions are used in scoring.</p>
+                <p className="bs-rf-disclaimer">Report ID: {reportId} · {reportDate} · Confidential — prepared for advertiser evaluation purposes only.</p>
+              </div>
             </div>
           )}
         </>
@@ -1882,13 +2138,13 @@ function BrandSafetyPage({ channelInput, setChannelInput, result, loading, error
 
 /* --- Brand Safety sub-components --- */
 
-function BsMetricCard({ title, score, label, desc, detail, color, invert }) {
+function BsMetricCard({ title, icon, score, label, desc, whyItMatters, detail, color, invert }) {
   const displayScore = score ?? "—";
   const barWidth = score != null ? (invert ? 100 - score : score) : 0;
   return (
     <div className="bs-metric-card">
       <div className="bs-mc-header">
-        <h4 className="bs-mc-title">{title}</h4>
+        <h4 className="bs-mc-title"><span className="bs-mc-icon">{icon}</span> {title}</h4>
         <span className="bs-mc-label" style={{ color }}>{label}</span>
       </div>
       <div className="bs-mc-score-row">
@@ -1899,6 +2155,7 @@ function BsMetricCard({ title, score, label, desc, detail, color, invert }) {
         <div className="bs-mc-bar-fill" style={{ width: `${barWidth}%`, background: color }} />
       </div>
       <p className="bs-mc-desc">{desc}</p>
+      {whyItMatters && <p className="bs-mc-why"><strong>Why it matters:</strong> {whyItMatters}</p>}
       {detail && <span className="bs-mc-detail">{detail}</span>}
     </div>
   );
@@ -2787,278 +3044,239 @@ function AuthModal({ onClose, onSuccess }) {
    BRAND SAFETY HERO SECTION (MOCK PREVIEW)
    ================================================================ */
 function BrandSafetyHeroSection() {
+  const s = { card: { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "12px", padding: "20px 24px", marginBottom: "0" } };
   return (
     <div className="hero-info" style={{ marginTop: "2rem" }}>
       <p className="powered-text">Granular risk profiling powered by semantic narrative and comment analysis</p>
       <div className="hero-diamond">🛡</div>
       <h2 className="hero-title">Brand Safety Report</h2>
       <p className="hero-subtext">Enter a YouTube channel name to instantly generate an advertiser-grade safety report. We map content against key risk vectors to protect your brand.</p>
-      
+
       <div className="features-grid">
         <div className="feature-card">
-          <div className="feature-icon warning">⚖</div>
-          <h3>Controversy Index</h3>
-          <p>Detect polarizing stances and high-variance sentiment</p>
+          <div className="feature-icon warning">💰</div>
+          <h3>Financial Risk Estimation</h3>
+          <p>Translate risk scores into dollar exposure for budget reviews</p>
         </div>
         <div className="feature-card">
-          <div className="feature-icon trend">👥</div>
-          <h3>Audience Health</h3>
-          <p>Score viewer toxicity and brand-safety flag rates</p>
+          <div className="feature-icon trend">📈</div>
+          <h3>Benchmark & Trends</h3>
+          <p>Compare creators against all assessed channels with historical tracking</p>
         </div>
         <div className="feature-card">
-          <div className="feature-icon chart">🎯</div>
-          <h3>Advertiser Suitability</h3>
-          <p>Match creator risk profiles to specific industry tolerances</p>
+          <div className="feature-icon chart">🎬</div>
+          <h3>Per-Video Sponsorship</h3>
+          <p>Surgical placement — sponsor safe videos, skip risky ones</p>
         </div>
       </div>
 
-      {/* Mock result preview for Brand Safety matching the actual UI */}
+      {/* Mock result preview matching the new report design */}
       <div className="nar-preview-section" style={{ marginTop: "3rem" }}>
         <p className="nar-preview-label">WHAT RESULTS LOOK LIKE</p>
 
         <div className="bs-report" style={{ marginTop: "16px", pointerEvents: "none", opacity: 0.95 }}>
 
-          {/* Mock Channel Header */}
-          <div className="channel-card compact" style={{ background: "var(--bg-2)", border: "1px solid var(--border)", padding: "16px", borderRadius: "12px", marginBottom: "16px" }}>
-            <div className="channel-left">
-              <img 
-                src="https://en.wikipedia.org/wiki/Special:FilePath/Marques_Brownlee_cropped.jpg?width=100" 
-                alt="Marques Brownlee" 
-                style={{ width: "48px", height: "48px", borderRadius: "50%", objectFit: "cover" }} 
-              />
-              <div>
-                <h3 style={{ margin: 0, fontSize: "1.2rem" }}>Marques Brownlee</h3>
-                <p className="channel-subtitle" style={{ margin: 0, color: "var(--text-3)", fontSize: "0.9rem" }}>20.8M subscribers</p>
+          {/* Mock Board Summary */}
+          <div className="bs-board-summary" data-risk="orange" style={s.card}>
+            <div className="bs-bs-left">
+              <div className="bs-bs-score" style={{ color: "#f97316" }}>58</div>
+              <div className="bs-bs-score-label">/100 risk</div>
+            </div>
+            <div className="bs-bs-right">
+              <div className="bs-bs-line"><strong>Creator:</strong> Marques Brownlee · 20.8M subscribers</div>
+              <div className="bs-bs-line"><strong>Verdict:</strong> <span style={{ color: "#f97316", fontWeight: 700 }}>CONDITIONAL</span> — ELEVATED RISK — Caution advised, review risk factors</div>
+              <div className="bs-bs-line"><strong>Suitability:</strong> 0/8 categories cleared · 0 flagged Avoid</div>
+              <div className="bs-bs-line"><strong>Key Risk:</strong> Content Polarization (high) · 7 claims analyzed</div>
+              <div className="bs-bs-line"><strong>Est. Exposure:</strong> ~$14,976 max incident cost · 100% controversy probability</div>
+            </div>
+          </div>
+
+          {/* Mock Report Header */}
+          <div className="bs-report-header" style={s.card}>
+            <div className="bs-rh-left">
+              <div className="bs-rh-badge">BRANDSAFE</div>
+              <h2 className="bs-rh-title">Creator Brand Safety Assessment</h2>
+              <div className="bs-rh-meta">
+                <span>Report ID: BSR-A1B2C3-MOCK</span>
+                <span>Generated: April 24, 2026</span>
+                <span>Data: 7 claims analyzed</span>
+              </div>
+            </div>
+            <button className="bs-download-btn" style={{ pointerEvents: "none" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download PDF
+            </button>
+          </div>
+
+          {/* Mock Channel Strip */}
+          <div className="bs-channel-strip" style={s.card}>
+            <div className="bs-ch-avatar"><span>M</span></div>
+            <div className="bs-ch-info">
+              <h3 className="bs-ch-name">Marques Brownlee</h3>
+              <span className="bs-ch-subs">20.8M subscribers</span>
+            </div>
+            <div className="bs-ch-score-pill" style={{ background: "rgba(249,115,22,0.1)", color: "#f97316", borderColor: "#f97316" }}>
+              <span className="bs-ch-score-num">58</span>
+              <span className="bs-ch-score-label">/100 risk</span>
+            </div>
+          </div>
+
+          {/* Mock Executive Summary */}
+          <div className="bs-exec-card" style={s.card}>
+            <div className="bs-exec-header">
+              <h3 className="bs-card-title">Executive Summary</h3>
+              <span className="bs-exec-verdict-pill" data-type="warning">CONDITIONAL</span>
+            </div>
+            <p className="bs-exec-rec">Sponsorship carries elevated risk. We recommend limiting to specific advertiser categories shown as 'Safe' below. Require content pre-approval and include enhanced brand safety exit clauses.</p>
+            <div className="bs-exec-bullets">
+              <div className="bs-exec-bullet"><span className="bs-exec-bullet-icon">🟠</span><span>Elevated risk profile. Advise careful review of risk factors before sponsorship commitment.</span></div>
+              <div className="bs-exec-bullet"><span className="bs-exec-bullet-icon">⚡</span><span>Controversy Index at 100/100 — content positions are highly polarizing, which may attract boycott pressure.</span></div>
+              <div className="bs-exec-bullet"><span className="bs-exec-bullet-icon">⚠️</span><span>0 of 8 categories fully cleared; remaining require caution.</span></div>
+            </div>
+          </div>
+
+          {/* Mock Composite Risk Gauge */}
+          <div className="bs-risk-gauge-card" style={{ ...s.card, borderTop: "4px solid #f97316" }}>
+            <div className="bs-rg-top">
+              <div className="bs-rg-score-block">
+                <div className="bs-rg-score" style={{ color: "#f97316" }}>58</div>
+                <span className="bs-rg-of">/100</span>
+              </div>
+              <div className="bs-rg-detail">
+                <span className="bs-rg-verdict" style={{ color: "#f97316" }}>ELEVATED RISK — Caution advised, review risk factors</span>
+                <p className="bs-rg-sub">Composite risk score weighted across toxicity ceiling (30%), controversy (25%), audience health (25%), and content consistency (20%).</p>
+                <div className="bs-rg-weights">
+                  <div className="bs-rg-weight"><span className="bs-rg-w-dot" style={{ background: "#ef4444" }}/> Toxicity 30%</div>
+                  <div className="bs-rg-weight"><span className="bs-rg-w-dot" style={{ background: "#f97316" }}/> Controversy 25%</div>
+                  <div className="bs-rg-weight"><span className="bs-rg-w-dot" style={{ background: "#eab308" }}/> Audience 25%</div>
+                  <div className="bs-rg-weight"><span className="bs-rg-w-dot" style={{ background: "#3b82f6" }}/> Consistency 20%</div>
+                </div>
+              </div>
+            </div>
+            <div className="bs-rg-bar">
+              <div className="bs-rg-bar-track">
+                <div className="bs-rg-bar-segment bs-rg-seg-safe" />
+                <div className="bs-rg-bar-segment bs-rg-seg-mod" />
+                <div className="bs-rg-bar-segment bs-rg-seg-elev" />
+                <div className="bs-rg-bar-segment bs-rg-seg-high" />
+                <div className="bs-rg-bar-pointer" style={{ left: "58%" }}>
+                  <div className="bs-rg-bar-arrow" style={{ borderTopColor: "#f97316" }} />
+                </div>
+              </div>
+              <div className="bs-rg-bar-labels">
+                <span>0 — Safe</span><span>25</span><span>50</span><span>75</span><span>100</span>
               </div>
             </div>
           </div>
 
-          {/* Mock Composite Score */}
-          <div className="bs-hero-card" style={{ borderColor: "#f97316", marginBottom: "16px", background: "var(--bg-2)" }}>
-            <div className="bs-hero-top">
-              <div className="bs-hero-score-wrap">
-                <div className="bs-hero-score" style={{ color: "#f97316", fontSize: "3rem" }}>58</div>
-                <span className="bs-hero-of">/100 risk</span>
-              </div>
-              <div className="bs-hero-verdict">
-                <span className="bs-hero-verdict-text" style={{ color: "#f97316", fontWeight: "bold", fontSize: "1.1rem" }}>ELEVATED RISK — Caution advised, review risk factors</span>
-                <p className="bs-hero-sub" style={{ color: "var(--text-3)" }}>Based on 7 claims across content and audience analysis</p>
-              </div>
-            </div>
-            <div className="bs-hero-bar" style={{ marginTop: "16px" }}>
-              <div className="bs-hero-bar-track" style={{ background: "var(--bg-3)", height: "8px", borderRadius: "4px", position: "relative" }}>
-                <div className="bs-hero-bar-fill" style={{ width: `58%`, background: "#f97316", height: "100%", borderRadius: "4px" }} />
-              </div>
-              <div className="bs-hero-bar-labels" style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "var(--text-3)", marginTop: "8px" }}>
-                <span>Safe</span><span>Moderate</span><span>Elevated</span><span>High Risk</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Mock 4-Metric Grid */}
-          <div className="bs-metrics-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
-            
-            <div className="bs-metric-card" style={{ background: "var(--bg-2)", padding: "20px", borderRadius: "12px", border: "1px solid var(--border)" }}>
-              <div className="bs-mc-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
-                <h4 className="bs-mc-title" style={{ margin: 0 }}>Controversy Index</h4>
-                <span className="bs-mc-label" style={{ color: "#ef4444", fontSize: "0.75rem", fontWeight: "bold" }}>HIGH</span>
-              </div>
-              <div className="bs-mc-score-row" style={{ display: "flex", alignItems: "baseline", gap: "4px", marginBottom: "12px" }}>
-                <span className="bs-mc-score" style={{ color: "#ef4444", fontSize: "2rem", fontWeight: "bold" }}>100</span>
-                <span className="bs-mc-of" style={{ color: "var(--text-3)", fontSize: "0.9rem" }}>/100</span>
-              </div>
-              <div className="bs-mc-bar" style={{ height: "4px", background: "var(--bg-3)", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
-                <div className="bs-mc-bar-fill" style={{ width: `100%`, background: "#ef4444", height: "100%" }} />
-              </div>
-              <p className="bs-mc-desc" style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: "0 0 8px 0" }}>Measures sentiment polarization — high scores mean the creator takes strongly opposing stances that attract controversy.</p>
-              <span className="bs-mc-detail" style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>Sentiment σ: 0.4435</span>
-            </div>
-
-            <div className="bs-metric-card" style={{ background: "var(--bg-2)", padding: "20px", borderRadius: "12px", border: "1px solid var(--border)" }}>
-              <div className="bs-mc-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
-                <h4 className="bs-mc-title" style={{ margin: 0 }}>Audience Health</h4>
-                <span className="bs-mc-label" style={{ color: "#6b7280", fontSize: "0.75rem", fontWeight: "bold", textAlign: "right" }}>NO COMMENT DATA</span>
-              </div>
-              <div className="bs-mc-score-row" style={{ display: "flex", alignItems: "baseline", gap: "4px", marginBottom: "12px" }}>
-                <span className="bs-mc-score" style={{ color: "#6b7280", fontSize: "2rem", fontWeight: "bold" }}>—</span>
-                <span className="bs-mc-of" style={{ color: "var(--text-3)", fontSize: "0.9rem" }}>/100</span>
-              </div>
-              <div className="bs-mc-bar" style={{ height: "4px", background: "var(--bg-3)", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
-                <div className="bs-mc-bar-fill" style={{ width: `0%`, background: "#6b7280", height: "100%" }} />
-              </div>
-              <p className="bs-mc-desc" style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: "0 0 8px 0" }}>How safe and engaged is the creator's audience, based on comment toxicity, sentiment, and brand safety flags.</p>
-              <span className="bs-mc-detail" style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>No comment data</span>
-            </div>
-
-            <div className="bs-metric-card" style={{ background: "var(--bg-2)", padding: "20px", borderRadius: "12px", border: "1px solid var(--border)" }}>
-              <div className="bs-mc-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
-                <h4 className="bs-mc-title" style={{ margin: 0 }}>Content Consistency</h4>
-                <span className="bs-mc-label" style={{ color: "#ef4444", fontSize: "0.75rem", fontWeight: "bold" }}>UNPREDICTABLE</span>
-              </div>
-              <div className="bs-mc-score-row" style={{ display: "flex", alignItems: "baseline", gap: "4px", marginBottom: "12px" }}>
-                <span className="bs-mc-score" style={{ color: "#ef4444", fontSize: "2rem", fontWeight: "bold" }}>0</span>
-                <span className="bs-mc-of" style={{ color: "var(--text-3)", fontSize: "0.9rem" }}>/100</span>
-              </div>
-              <div className="bs-mc-bar" style={{ height: "4px", background: "var(--bg-3)", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
-                <div className="bs-mc-bar-fill" style={{ width: `100%`, background: "#ef4444", height: "100%" }} />
-              </div>
-              <p className="bs-mc-desc" style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: "0 0 8px 0" }}>How predictable is the creator's content stance. Unpredictable creators pose higher sponsorship risk.</p>
-              <span className="bs-mc-detail" style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>Sentiment IQR: 0.85</span>
-            </div>
-
-            <div className="bs-metric-card" style={{ background: "var(--bg-2)", padding: "20px", borderRadius: "12px", border: "1px solid var(--border)" }}>
-              <div className="bs-mc-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
-                <h4 className="bs-mc-title" style={{ margin: 0 }}>Toxicity Ceiling</h4>
-                <span className="bs-mc-label" style={{ color: "#22c55e", fontSize: "0.75rem", fontWeight: "bold" }}>LOW</span>
-              </div>
-              <div className="bs-mc-score-row" style={{ display: "flex", alignItems: "baseline", gap: "4px", marginBottom: "12px" }}>
-                <span className="bs-mc-score" style={{ color: "#22c55e", fontSize: "2rem", fontWeight: "bold" }}>0</span>
-                <span className="bs-mc-of" style={{ color: "var(--text-3)", fontSize: "0.9rem" }}>/100</span>
-              </div>
-              <div className="bs-mc-bar" style={{ height: "4px", background: "var(--bg-3)", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
-                <div className="bs-mc-bar-fill" style={{ width: `0%`, background: "#22c55e", height: "100%" }} />
-              </div>
-              <p className="bs-mc-desc" style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: "0 0 8px 0" }}>95th percentile toxicity — the worst-case content a brand might be adjacent to.</p>
-              <span className="bs-mc-detail" style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>Average: 0%</span>
-            </div>
-          </div>
-
-          {/* Mock Risk Factors */}
-          <div className="bs-card" style={{ background: "var(--bg-2)", padding: "24px", borderRadius: "12px", border: "1px solid var(--border)", marginBottom: "16px" }}>
-            <h3 className="bs-card-title" style={{ margin: "0 0 8px 0", borderBottom: "none" }}>⚠ Risk Factors</h3>
-            <p className="bs-card-sub" style={{ color: "var(--text-3)", fontSize: "0.9rem", marginBottom: "20px" }}>Specific, evidence-backed concerns for advertiser review</p>
-            
-            <div className="bs-risk-factors" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div className="bs-risk-factor" style={{ background: "var(--bg-1)", padding: "16px", borderRadius: "8px", borderLeft: "4px solid #ef4444" }}>
-                <div className="bs-rf-header" style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
-                  <span className="bs-rf-severity" style={{ background: "rgba(239, 68, 68, 0.1)", color: "#ef4444", padding: "2px 6px", borderRadius: "4px", fontSize: "0.7rem", fontWeight: "bold" }}>HIGH</span>
-                  <span className="bs-rf-category" style={{ fontWeight: "bold" }}>Content Polarization</span>
+          {/* Mock Benchmark Context */}
+          <div className="bs-bench-card" style={s.card}>
+            <h3 className="bs-card-title">📈 Benchmark Context</h3>
+            <p className="bs-card-sub">How this creator compares to 12 other assessed creators in the BRANDSAFE database</p>
+            <div className="bs-bench-grid">
+              <div className="bs-bench-item">
+                <span className="bs-bench-label">Overall Risk</span>
+                <div className="bs-bench-bar-wrap">
+                  <div className="bs-bench-bar"><div className="bs-bench-bar-fill" style={{ width: "78%" }} /></div>
+                  <span className="bs-bench-pct">78th</span>
                 </div>
-                <p className="bs-rf-desc" style={{ fontSize: "0.9rem", margin: "0 0 12px 0", color: "var(--text-2)" }}>Controversy index of 100/100 — creator takes strongly opposing stances across content</p>
-                <div className="bs-rf-evidence" style={{ display: "flex", flexDirection: "column", gap: "6px", borderLeft: "2px solid var(--border)", paddingLeft: "12px" }}>
-                  <span className="bs-rf-evidence-item" style={{ fontSize: "0.85rem", fontStyle: "italic", color: "var(--text-3)" }}>"They can't make a competitive super high-end flagship phone right now because they can't."</span>
-                  <span className="bs-rf-evidence-item" style={{ fontSize: "0.85rem", fontStyle: "italic", color: "var(--text-3)" }}>"Nothing is clearly not going to do a full-on flagship phone with a Snapdragon 8 Elite Gen 5 and 16 g"</span>
-                </div>
+                <span className="bs-bench-note">Riskier than 78% of assessed creators</span>
               </div>
-
-              <div className="bs-risk-factor" style={{ background: "var(--bg-1)", padding: "16px", borderRadius: "8px", borderLeft: "4px solid #eab308" }}>
-                <div className="bs-rf-header" style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
-                  <span className="bs-rf-severity" style={{ background: "rgba(234, 179, 8, 0.1)", color: "#eab308", padding: "2px 6px", borderRadius: "4px", fontSize: "0.7rem", fontWeight: "bold" }}>MEDIUM</span>
-                  <span className="bs-rf-category" style={{ fontWeight: "bold" }}>Negative Content Skew</span>
-                </div>
-                <p className="bs-rf-desc" style={{ fontSize: "0.9rem", margin: "0 0 12px 0", color: "var(--text-2)" }}>29% of claims have negative sentiment — content leans critical/negative</p>
-                <div className="bs-rf-evidence" style={{ display: "flex", flexDirection: "column", gap: "6px", borderLeft: "2px solid var(--border)", paddingLeft: "12px" }}>
-                  <span className="bs-rf-evidence-item" style={{ fontSize: "0.85rem", fontStyle: "italic", color: "var(--text-3)" }}>"They can't make a competitive super high-end flagship phone right now because they can't."</span>
+              <div className="bs-bench-item">
+                <span className="bs-bench-label">Controversy</span>
+                <div className="bs-bench-bar-wrap">
+                  <div className="bs-bench-bar"><div className="bs-bench-bar-fill" style={{ width: "92%" }} /></div>
+                  <span className="bs-bench-pct">92nd</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Mock Suitability */}
-          <div className="bs-card" style={{ background: "var(--bg-2)", padding: "24px", borderRadius: "12px", border: "1px solid var(--border)", marginBottom: "16px" }}>
-            <h3 className="bs-card-title" style={{ margin: "0 0 8px 0", borderBottom: "none" }}>📊 Advertiser Category Suitability</h3>
-            <p className="bs-card-sub" style={{ color: "var(--text-3)", fontSize: "0.9rem", marginBottom: "20px" }}>Go/Caution/Avoid verdicts calibrated to each industry's specific risk tolerance</p>
-            
-            <div className="bs-suit-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "12px" }}>
-              {["Family & Children", "Health & Wellness", "Financial Services", "Luxury & Fashion", "Consumer Electronics", "Gaming & Entertainment", "News & Current Affairs", "Edgy / Direct-to-Consumer"].map(cat => (
-                <div key={cat} className="bs-suit-item" style={{ background: "var(--bg-1)", padding: "16px", borderRadius: "8px", border: "1px solid #eab308" }}>
-                  <div className="bs-suit-top" style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
-                    <span className="bs-suit-cat" style={{ fontWeight: "bold" }}>{cat}</span>
-                  </div>
-                  <span className="bs-suit-verdict" style={{ display: "inline-block", background: "rgba(234, 179, 8, 0.1)", color: "#eab308", padding: "2px 6px", borderRadius: "4px", fontSize: "0.75rem", fontWeight: "bold", marginBottom: "8px" }}>CAUTION</span>
-                  <p className="bs-suit-reason" style={{ fontSize: "0.8rem", color: "var(--text-3)", margin: 0 }}>controversy (100) exceeds limit</p>
-                </div>
-              ))}
+          {/* Mock Financial Risk */}
+          <div className="bs-card" style={s.card}>
+            <h3 className="bs-card-title">💰 Financial Risk Estimation</h3>
+            <p className="bs-card-sub">Directional exposure modeling based on audience size, composite risk, and industry CPM benchmarks</p>
+            <div className="bs-fin-grid">
+              <div className="bs-fin-stat"><span className="bs-fin-stat-val" style={{ color: "#f97316" }}>Significant</span><span className="bs-fin-stat-label">Risk Tier</span></div>
+              <div className="bs-fin-stat"><span className="bs-fin-stat-val">1,664,000</span><span className="bs-fin-stat-label">Est. Views / Video</span></div>
+              <div className="bs-fin-stat"><span className="bs-fin-stat-val" style={{ color: "#ef4444" }}>289,536</span><span className="bs-fin-stat-label">Est. Negative Impressions</span></div>
+              <div className="bs-fin-stat"><span className="bs-fin-stat-val">100%</span><span className="bs-fin-stat-label">Controversy Probability</span></div>
+              <div className="bs-fin-stat bs-fin-stat-wide"><span className="bs-fin-stat-val" style={{ color: "#ef4444" }}>$17,372</span><span className="bs-fin-stat-label">Est. Max Incident Exposure (USD)</span></div>
             </div>
           </div>
 
-          {/* Mock Narrative Risk Breakdown */}
-          <div className="bs-card" style={{ background: "var(--bg-2)", padding: "24px", borderRadius: "12px", border: "1px solid var(--border)", marginBottom: "16px" }}>
-            <h3 className="bs-card-title" style={{ margin: "0 0 8px 0", borderBottom: "none" }}>🧭 Narrative Risk Breakdown</h3>
-            <p className="bs-card-sub" style={{ color: "var(--text-3)", fontSize: "0.9rem", marginBottom: "20px" }}>Per-narrative risk classification with toxicity and sentiment data</p>
-            <div className="bs-nar-risks">
-              <div className="bs-nar-risk-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                <div className="bs-nar-risk-left" style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-                  <span className="bs-nar-risk-level" style={{ color: "#eab308", border: "1px solid #eab308", padding: "2px 8px", borderRadius: "4px", fontSize: "0.75rem", fontWeight: "bold" }}>Moderate</span>
-                  <span className="bs-nar-risk-label" style={{ fontWeight: 600 }}>**Nothing Too Fancy: Sleek Design & Smooth Performance, but A...</span>
-                </div>
-                <div className="bs-nar-risk-right" style={{ display: "flex", gap: "16px", alignItems: "center", fontSize: "0.85rem", color: "var(--text-3)" }}>
-                  <span className="bs-nar-risk-stat">Tox: 0%</span>
-                  <span className="bs-nar-risk-stat">Sent: 24%</span>
-                  <span className="bs-nar-risk-stat">7 claims</span>
-                  <svg className="sa-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
-                </div>
-              </div>
+          {/* Mock Advertiser Suitability Table */}
+          <div className="bs-card" style={s.card}>
+            <h3 className="bs-card-title">📊 Advertiser Category Suitability</h3>
+            <p className="bs-card-sub">Industry-specific Go / Caution / Avoid verdicts</p>
+            <div className="bs-suit-table-wrap" style={{ pointerEvents: "auto" }}>
+              <table className="bs-suit-table">
+                <thead><tr><th>Category</th><th>Verdict</th><th>Details</th></tr></thead>
+                <tbody>
+                  {[
+                    { cat: "👨‍👩‍👧‍👦 Family & Children", v: "CAUTION", cls: "bs-caution", r: "controversy (100) exceeds 25 limit" },
+                    { cat: "💊 Health & Wellness", v: "CAUTION", cls: "bs-caution", r: "controversy (100) exceeds 30 limit" },
+                    { cat: "🏦 Financial Services", v: "CAUTION", cls: "bs-caution", r: "controversy (100) exceeds 35 limit" },
+                    { cat: "📱 Consumer Electronics", v: "CAUTION", cls: "bs-caution", r: "controversy (100) exceeds 45 limit" },
+                    { cat: "🎮 Gaming & Entertainment", v: "CAUTION", cls: "bs-caution", r: "controversy (100) exceeds 55 limit" },
+                    { cat: "🔥 Edgy / Direct-to-Consumer", v: "CAUTION", cls: "bs-caution", r: "controversy (100) exceeds 75 limit" },
+                  ].map((row, i) => (
+                    <tr key={i}><td className="bs-st-cat">{row.cat}</td><td><span className={`bs-st-verdict ${row.cls}`}>{row.v}</span></td><td className="bs-st-reason">{row.r}</td></tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
 
-          {/* Mock Polarizing Claims */}
-          <div className="bs-card" style={{ background: "var(--bg-2)", padding: "24px", borderRadius: "12px", border: "1px solid var(--border)", marginBottom: "16px" }}>
-            <h3 className="bs-card-title" style={{ margin: "0 0 8px 0", borderBottom: "none" }}>🔥 Most Polarizing Claims</h3>
-            <p className="bs-card-sub" style={{ color: "var(--text-3)", fontSize: "0.9rem", marginBottom: "20px" }}>Claims that deviate most from the creator's average sentiment — signals for controversy risk</p>
-            <div className="bs-polar-list" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              
-              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#1</span>
+          {/* Mock Per-Video Risk */}
+          <div className="bs-card" style={s.card}>
+            <h3 className="bs-card-title">🎬 Per-Video Risk Breakdown</h3>
+            <p className="bs-card-sub">Video-level risk allows surgical sponsorship placement</p>
+            <div className="bs-suit-table-wrap" style={{ pointerEvents: "auto" }}>
+              <table className="bs-suit-table bs-video-table">
+                <thead><tr><th>Video</th><th>Claims</th><th>Avg Toxicity</th><th>Sentiment</th><th>Verdict</th></tr></thead>
+                <tbody>
+                  <tr><td className="bs-vt-title">Nothing Phone 4A/Pro Review: I Have a Theory</td><td>5</td><td style={{ color: "#22c55e" }}>0%</td><td style={{ color: "#22c55e" }}>24%</td><td><span className="bs-st-verdict bs-caution">CAUTION</span></td></tr>
+                  <tr><td className="bs-vt-title">Pixel 9a Review: Why I'm Impressed</td><td>2</td><td style={{ color: "#22c55e" }}>0%</td><td style={{ color: "#22c55e" }}>35%</td><td><span className="bs-st-verdict bs-safe">SAFE</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mock Polarizing Claims (trimmed to top 2) */}
+          <div className="bs-card" style={s.card}>
+            <h3 className="bs-card-title">🔥 Most Polarizing Claims</h3>
+            <p className="bs-card-sub">Claims that deviate most from the creator's average sentiment</p>
+            <div className="bs-polar-list">
+              <div className="bs-polar-item">
+                <span className="bs-polar-rank">#1</span>
                 <div className="bs-polar-main">
                   <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"They can't make a competitive super high-end flagship phone right now because they can't."</p>
-                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
+                  <div className="bs-polar-meta">
                     <span className="bs-polar-sent" style={{ color: "#ef4444", fontWeight: "bold" }}>Sentiment: -30%</span>
                     <span className="bs-polar-dev">Deviation: 54%</span>
-                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review</span>
                   </div>
                 </div>
               </div>
-
-              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#2</span>
-                <div className="bs-polar-main">
-                  <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"Nothing is clearly not going to do a full-on flagship phone with a Snapdragon 8 Elite Gen 5 and 16 gigs of RAM and a 7,000 mAh silicon carbon battery."</p>
-                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
-                    <span className="bs-polar-sent" style={{ color: "#ef4444", fontWeight: "bold" }}>Sentiment: -30%</span>
-                    <span className="bs-polar-dev">Deviation: 54%</span>
-                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#3</span>
+              <div className="bs-polar-item">
+                <span className="bs-polar-rank">#2</span>
                 <div className="bs-polar-main">
                   <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"I happen to think they're the two best looking Nothing phones of all time."</p>
-                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
+                  <div className="bs-polar-meta">
                     <span className="bs-polar-sent" style={{ color: "#22c55e", fontWeight: "bold" }}>Sentiment: 70%</span>
                     <span className="bs-polar-dev">Deviation: 46%</span>
-                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
+                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review</span>
                   </div>
                 </div>
               </div>
-
-              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#4</span>
-                <div className="bs-polar-main">
-                  <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"I don't think anybody should be buying these phones expecting anything other than perfectly average cameras."</p>
-                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
-                    <span className="bs-polar-sent" style={{ color: "#ef4444", fontWeight: "bold" }}>Sentiment: -20%</span>
-                    <span className="bs-polar-dev">Deviation: 44%</span>
-                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bs-polar-item" style={{ display: "flex", gap: "16px", padding: "16px", background: "var(--bg-1)", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                <span className="bs-polar-rank" style={{ color: "var(--text-3)", fontWeight: "bold" }}>#5</span>
-                <div className="bs-polar-main">
-                  <p className="bs-polar-text" style={{ fontStyle: "italic", margin: "0 0 8px 0" }}>"These are good phones."</p>
-                  <div className="bs-polar-meta" style={{ display: "flex", gap: "16px", fontSize: "0.85rem", color: "var(--text-3)" }}>
-                    <span className="bs-polar-sent" style={{ color: "#22c55e", fontWeight: "bold" }}>Sentiment: 60%</span>
-                    <span className="bs-polar-dev">Deviation: 36%</span>
-                    <span className="bs-polar-vid">📺 Nothing Phone 4A/Pro Review: I Have a Theory</span>
-                  </div>
-                </div>
-              </div>
-
             </div>
+          </div>
+
+          {/* Mock Report Footer */}
+          <div className="bs-report-footer">
+            <p>This report was generated by BRANDSAFE — an AI-powered brand safety intelligence platform. All metrics are computed from extracted video claims, narrative analysis, and audience comment data.</p>
+            <p className="bs-rf-disclaimer">Report ID: BSR-A1B2C3-MOCK · April 24, 2026 · Confidential — prepared for advertiser evaluation purposes only.</p>
           </div>
 
         </div>
