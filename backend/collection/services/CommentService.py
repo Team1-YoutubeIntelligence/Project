@@ -28,7 +28,7 @@ DB_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'databases'
 # ---------------------------------------------------------------------------
 # Rate limiting configuration
 # ---------------------------------------------------------------------------
-COMMENTS_PER_VIDEO = 10000  # effectively unlimited — fetches all available comments
+COMMENTS_PER_VIDEO = 25  # reduce to 25 to stay well within quota limits, especially for backfills
 MAX_RETRIES = 3
 BASE_BACKOFF_SECONDS = 2.0
 REQUEST_DELAY_SECONDS = 0.5  # minimum delay between API calls
